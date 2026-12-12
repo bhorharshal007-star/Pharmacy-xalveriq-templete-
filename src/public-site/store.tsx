@@ -1,0 +1,85 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { api } from '../lib/api.ts';
+
+export interface Hours {
+  days: string;
+  open: string;
+  close: string;
+  note?: string;
+}
+export interface PublicProfile {
+  is_demo: boolean;
+  business_name: string;
+  business_name_hi: string | null;
+  tagline: string | null;
+  tagline_hi: string | null;
+  address_line: string | null;
+  address_line_hi: string | null;
+  city: string | null;
+  district: string | null;
+  state: string | null;
+  pincode: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  contact_links_enabled: boolean;
+  directions_url: string | null;
+  hours: Hours[];
+  services: string[];
+  about: string | null;
+  about_hi: string | null;
+  public_url: string | null;
+  show_xalveriq_credit: boolean;
+  accent_color: string | null;
+  default_language: 'en' | 'hi';
+}
+export interface PublicStore {
+  slug: string;
+  profile: PublicProfile;
+  showPrices: boolean;
+  publication: { version: number; publishedAt: string; itemCount: number } | null;
+}
+interface StoreState {
+  store: PublicStore | null;
+  error: string | null;
+  status: number | null;
+  reload: () => void;
+}
+const Ctx = createContext<StoreState>({ store: null, error: null, status: null, reload: () => undefined });
+
+let slugPromise: Promise<string> | null = null;
+export function defaultSlug(): Promise<string> {
+  slugPromise ??= api<{ defaultStoreSlug: string }>('/api/public/config').then((c) => c.defaultStoreSlug);
+  return slugPromise;
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [store, setStore] = useState<PublicStore | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<number | null>(null);
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setError(null);
+    defaultSlug()
+      .then((slug) => api<PublicStore>(`/api/public/pharmacy/${slug}`))
+      .then((s) => live && setStore(s))
+      .catch((e: { status?: number; message?: string }) => {
+        if (!live) return;
+        slugPromise = null;
+        setStatus(e.status ?? 0);
+        setError(e.message ?? 'error');
+      });
+    return () => {
+      live = false;
+    };
+  }, [nonce]);
+  return <Ctx.Provider value={{ store, error, status, reload: () => setNonce((n) => n + 1) }}>{children}</Ctx.Provider>;
+}
+export const useStore = () => useContext(Ctx);
+
+export function addressLine(p: PublicProfile, pick: (e: string | null, h: string | null) => string): string {
+  return [pick(p.address_line, p.address_line_hi), p.city, p.district, p.state, p.pincode].filter(Boolean).join(', ');
+}
+export const telHref = (n: string) => `tel:${n.replace(/[^+0-9]/g, '')}`;
+export const waHref = (n: string) => `https://wa.me/${n.replace(/[^0-9]/g, '')}`;

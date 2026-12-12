@@ -1,0 +1,110 @@
+## lint
+exit=0
+## typecheck
+## vitest
+
+ RUN  v5.1.2 C:/Users/bhorh/Downloads/Xalveriq-Pharmacy-Solutions
+
+(node:26312) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2308) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:44492) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:28352) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ tests/unit/import-parse.test.ts > number parsing > parses quantities; distinguishes unknown from zero 8ms
+ ✓ tests/unit/import-parse.test.ts > number parsing > converts MRP to integer paise exactly 2ms
+ ✓ tests/unit/import-parse.test.ts > availability and search > derives availability consistently 1ms
+ ✓ tests/unit/import-parse.test.ts > availability and search > keeps Devanagari intact in search text 1ms
+ ✓ tests/unit/import-parse.test.ts > header alias mapping > maps common billing-software headers case-insensitively 2ms
+ ✓ tests/unit/import-parse.test.ts > CSV parsing and validation > flags formula cells, invalid numbers, missing names and too-long text with row numbers 8ms
+ ✓ tests/unit/import-parse.test.ts > CSV parsing and validation > rejects every occurrence of a duplicate identifier but keeps different strengths apart 11ms
+ ✓ tests/unit/import-parse.test.ts > CSV parsing and validation > requires a name column 2ms
+ ✓ tests/unit/import-parse.test.ts > CSV parsing and validation > rejects more than 10,000 rows instead of truncating 37ms
+ ✓ tests/unit/import-parse.test.ts > CSV parsing and validation > detects file types by extension only for csv/xlsx 1ms
+ ✓ tests/unit/import-parse.test.ts > XLSX parsing > reads multiple worksheets 42ms
+ ✓ tests/unit/qr.test.ts > QR poster code > decodes back to the exact store URL 175ms
+ ✓ tests/unit/qr.test.ts > QR poster code > round-trips a long slug URL 105ms
+ ✓ tests/integration/inventory.test.ts > inventory CRUD (drafts) > creates, edits, archives and deletes items; changes stay private until publish 233ms
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > full CSV flow: preview counts, merge into draft, publish makes it public with a real timestamp 258ms
+ ✓ tests/integration/public-and-isolation.test.ts > public API > returns the public profile without private fields 167ms
+ ✓ tests/integration/public-and-isolation.test.ts > public API > searches case-insensitively by name, composition and strength with pagination 131ms
+ ✓ tests/integration/auth.test.ts > authentication and sessions > logs in, reports session, sets hardened cookie, logs out 211ms
+ ✓ tests/unit/import-parse.test.ts > XLSX parsing > flags formula cells without evaluating them 24ms
+ ✓ tests/unit/import-parse.test.ts > XLSX parsing > rejects macro workbooks, external links, non-zip and zip bombs 495ms
+ ✓ tests/unit/import-parse.test.ts > CSV export sanitisation > neutralises formula injection and quotes 1ms
+ ✓ tests/integration/inventory.test.ts > inventory CRUD (drafts) > validates input and rejects negatives, duplicates and unknown fields 153ms
+ ✓ tests/integration/auth.test.ts > authentication and sessions > rejects wrong passwords with a generic message and throttles after 5 failures 284ms
+ ✓ tests/integration/public-and-isolation.test.ts > public API > serves ETag revalidation for public data 118ms
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > XLSX with worksheet selection and alias headers 193ms
+ ✓ tests/integration/auth.test.ts > authentication and sessions > requires JSON and same-origin for login 96ms
+ ✓ tests/integration/inventory.test.ts > inventory CRUD (drafts) > detects concurrent edit conflicts 131ms
+ ✓ tests/integration/public-and-isolation.test.ts > public API > shows only publicly marked licence and pharmacist entries 112ms
+ ✓ tests/integration/public-and-isolation.test.ts > public API > returns 404 for unknown or malformed slugs 89ms
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > manual mapping overrides aliases and mapping profiles can be saved 134ms
+ ✓ tests/integration/auth.test.ts > authentication and sessions > blocks state changes without the CSRF token or from another origin 138ms
+ ✓ tests/integration/public-and-isolation.test.ts > public API > never exposes unpublished draft items 130ms
+ ✓ tests/integration/inventory.test.ts > inventory CRUD (drafts) > searches, filters and paginates the private list; bulk archive 150ms
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > reports invalid and duplicate rows with row numbers and an error CSV 134ms
+ ✓ tests/integration/public-and-isolation.test.ts > public API > serves a no-JS basic page with escaped output 111ms
+ ✓ tests/integration/inventory.test.ts > inventory CRUD (drafts) > enforces staff permissions server-side 146ms
+ ✓ tests/integration/public-and-isolation.test.ts > public API > requires sign-in for the public site in private preview mode 100ms
+ ✓ tests/integration/auth.test.ts > authentication and sessions > expires idle and absolute sessions 137ms
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > rejects unsupported, empty and oversized uploads 164ms
+ ✓ tests/integration/inventory.test.ts > profile, disclosures, settings > updates profile with allowlisted fields and validates URLs 137ms
+ ✓ tests/integration/auth.test.ts > authentication and sessions > rejects unauthenticated owner endpoints and tampered cookies 109ms
+ ✓ tests/integration/public-and-isolation.test.ts > store isolation (two stores in one database) > scopes every owner read to the session store 137ms
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > replace mode requires explicit confirmation and archives (never deletes) missing items 142ms
+ ✓ tests/integration/inventory.test.ts > profile, disclosures, settings > manages licences/pharmacists and hides non-public entries 132ms
+ ✓ tests/integration/auth.test.ts > authentication and sessions > changes password and invalidates other sessions 235ms
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > add mode inserts only new items and leaves existing ones unchanged 138ms
+ ✓ tests/integration/public-and-isolation.test.ts > store isolation (two stores in one database) > denies cross-store item reads, writes, restores and import confirmations 197ms
+stderr | tests/integration/auth.test.ts > production mode safety > fails closed when production config is missing
+[config] PUBLIC_BASE_URL must be an https:// URL in production mode
+
+ ✓ tests/integration/auth.test.ts > production mode safety > fails closed when production config is missing 104ms
+ ✓ tests/integration/inventory.test.ts > profile, disclosures, settings > updates checklist status and reminder settings and reflects due date 141ms
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > refuses stale import confirmation, other users and expired previews 224ms
+ ✓ tests/integration/inventory.test.ts > profile, disclosures, settings > hides prices publicly when disabled 126ms
+ ✓ tests/integration/inventory.test.ts > profile, disclosures, settings > overview counts match the database 119ms
+ ✓ tests/integration/auth.test.ts > production mode safety > rejects demo accounts in production and sets Secure cookies / HSTS 134ms
+ ✓ tests/integration/auth.test.ts > production mode safety > requires an Origin header on state changes in production 95ms
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > prevents stale publish and preserves the public snapshot 122ms
+stderr | tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > a failure in the middle of publishing rolls back completely
+[error] POST /api/owner/publications: no such table: no_such_table
+
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > a failure in the middle of publishing rolls back completely 125ms
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > restores an older snapshot as a new, audited publication 126ms
+ ✓ tests/integration/import-publish.test.ts > CSV/XLSX import → draft → publish → restore > exports CSV with formula injection neutralised 127ms
+stdout | tests/integration/import-publish.test.ts > import scale > previews and confirms 100 rows
+[scale] 100 rows: preview 6 ms, confirm 3 ms (Node SQLite, in-memory)
+
+ ✓ tests/integration/import-publish.test.ts > import scale > previews and confirms 100 rows 108ms
+stdout | tests/integration/import-publish.test.ts > import scale > previews and confirms 1000 rows
+[scale] 1000 rows: preview 38 ms, confirm 19 ms (Node SQLite, in-memory)
+
+ ✓ tests/integration/import-publish.test.ts > import scale > previews and confirms 1000 rows 175ms
+stdout | tests/integration/import-publish.test.ts > import scale > previews and confirms 5000 rows
+[scale] 5000 rows: preview 108 ms, confirm 86 ms (Node SQLite, in-memory)
+
+ ✓ tests/integration/import-publish.test.ts > import scale > previews and confirms 5000 rows 327ms
+stdout | tests/integration/import-publish.test.ts > import scale > previews and confirms 10000 rows
+[scale] 10000 rows: preview 219 ms, confirm 141 ms (Node SQLite, in-memory)
+
+ ✓ tests/integration/import-publish.test.ts > import scale > previews and confirms 10000 rows 495ms
+
+ Test Files  6 passed (6)
+      Tests  62 passed (62)
+   Start at  02:05:51
+   Duration  7.35s (tests 73%, import 17%, transform 9%, worker 1%)
+
+## build
+dist/assets/DashboardApp-DxG_-P1g.js                                    23.15 kB │ gzip:  6.52 kB
+dist/assets/qr-Csp7dAEY.js                                              23.47 kB │ gzip:  8.86 kB
+dist/assets/index-CZjjzp0s.js                                           73.26 kB │ gzip: 20.31 kB
+dist/assets/react-CL8WfZi5.js                                          257.89 kB │ gzip: 81.93 kB
+
+[32m✓ built in 383ms[39m
+## audit
+found 0 vulnerabilities

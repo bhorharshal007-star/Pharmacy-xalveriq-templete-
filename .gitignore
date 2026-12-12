@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.data/
+backups/
+.wrangler/
+.env
+.env.*
+!.env.example
+test-results/
+playwright-report/
+clients/*/secrets*
+clients/*/*.password.txt
+*.log
+*.db
+*.db-*
+*.sqlite
+exports/
+
+# Kit archive (source material, not app code)
+Xalveriq-Claude-Code-Kit.zip

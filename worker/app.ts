@@ -1,0 +1,42 @@
+import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import type { AppEnv } from './types.ts';
+import { ApiError } from './lib/http.ts';
+import { contextMiddleware, requireSession, securityHeaders, sessionMiddleware } from './middleware/security.ts';
+import { authRoutes } from './routes/auth.ts';
+import { publicRoutes } from './routes/public.ts';
+import { inventoryRoutes } from './routes/owner-inventory.ts';
+import { storeRoutes } from './routes/owner-store.ts';
+import { basicRoutes } from './routes/basic.ts';
+import { IMPORT_LIMITS } from './services/import-parse.ts';
+
+export function createApp() {
+  const app = new Hono<AppEnv>();
+  app.use('*', securityHeaders);
+  app.use('*', contextMiddleware);
+  app.use('/api/owner/import/preview', bodyLimit({ maxSize: IMPORT_LIMITS.maxFileBytes + 64 * 1024, onError: (c) => c.json({ error: { code: 'file_too_large', message: 'Files must be 5 MB or smaller' } }, 413) }));
+  app.use('/api/*', async (c, next) => {
+    if (c.req.path === '/api/owner/import/preview') return next();
+    return bodyLimit({ maxSize: 64 * 1024, onError: (cc) => cc.json({ error: { code: 'payload_too_large', message: 'Request too large' } }, 413) })(c, next);
+  });
+  app.use('*', sessionMiddleware);
+
+  app.get('/api/health', (c) => c.json({ ok: true, mode: c.get('config').mode }));
+  app.route('/api/auth', authRoutes);
+  app.route('/api/public', publicRoutes);
+  app.use('/api/owner/*', requireSession);
+  app.route('/api/owner', inventoryRoutes);
+  app.route('/api/owner', storeRoutes);
+  app.route('/basic', basicRoutes);
+  app.all('/api/*', (c) => c.json({ error: { code: 'not_found', message: 'Not found' } }, 404));
+
+  app.onError((err, c) => {
+    if (err instanceof ApiError) {
+      return c.json({ error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } }, err.status as 400);
+    }
+    // Log server-side without request bodies (may contain passwords or stock data); never leak stack traces.
+    console.error(`[error] ${c.req.method} ${c.req.path}:`, err instanceof Error ? err.message : String(err));
+    return c.json({ error: { code: 'internal_error', message: 'Something went wrong. Please try again.' } }, 500);
+  });
+  return app;
+}

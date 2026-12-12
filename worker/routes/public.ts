@@ -1,0 +1,144 @@
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+import type { AppEnv } from '../types.ts';
+import { ApiError, notFound, zodToApiError } from '../lib/http.ts';
+import { currentPublication, getPharmacyBySlug, PUBLIC_PROFILE_COLUMNS, shapeProfile, type PharmacyRow } from '../services/pharmacy.ts';
+import { asciiLower, AVAILABILITY } from '../services/inventory.ts';
+
+export const publicRoutes = new Hono<AppEnv>();
+
+const slugRe = /^[a-z0-9-]{3,48}$/;
+
+/** Resolves a public store. In preview mode only signed-in members of that store may view it (noindex is not access control). */
+async function resolveStore(c: Context<AppEnv>): Promise<PharmacyRow> {
+  const slug = c.req.param('slug') ?? '';
+  if (!slugRe.test(slug)) throw notFound('Pharmacy');
+  const p = await getPharmacyBySlug(c.get('db'), slug);
+  if (!p) throw notFound('Pharmacy');
+  if (c.get('config').mode === 'preview') {
+    const s = c.get('session');
+    if (!s || s.pharmacyId !== p.id) throw new ApiError(401, 'preview_login_required', 'This private preview requires sign-in');
+  }
+  return p;
+}
+/** Public data may be revalidated cheaply; the ETag changes with every publication/profile change. */
+function cacheable(c: Context<AppEnv>, etag: string): boolean {
+  const tag = `W/"${etag}"`;
+  c.header('ETag', tag);
+  c.header('Cache-Control', c.get('config').mode === 'preview' ? 'private, no-store' : 'public, max-age=0, must-revalidate');
+  return c.req.header('if-none-match') === tag;
+}
+
+publicRoutes.get('/config', (c) => {
+  const cfg = c.get('config');
+  return c.json({ mode: cfg.mode, defaultStoreSlug: cfg.defaultStoreSlug, publicBaseUrl: cfg.publicBaseUrl });
+});
+
+publicRoutes.get('/pharmacy/:slug', async (c) => {
+  const p = await resolveStore(c);
+  const db = c.get('db');
+  const profile = await db.first<Record<string, unknown>>(
+    `SELECT ${PUBLIC_PROFILE_COLUMNS.join(', ')} FROM profiles WHERE pharmacy_id = ?`,
+    [p.id],
+  );
+  if (!profile) throw notFound('Pharmacy');
+  const pub = await currentPublication(db, p.id);
+  if (cacheable(c, `${p.id}:${profile.updated_at}:${pub?.id ?? 'none'}:${p.show_prices}`)) return c.body(null, 304);
+  return c.json({
+    slug: p.slug,
+    profile: shapeProfile(profile),
+    showPrices: !!p.show_prices,
+    publication: pub ? { version: pub.version_no, publishedAt: pub.created_at, itemCount: pub.item_count } : null,
+  });
+});
+
+publicRoutes.get('/pharmacy/:slug/publication', async (c) => {
+  const p = await resolveStore(c);
+  const pub = await currentPublication(c.get('db'), p.id);
+  return c.json({ publication: pub ? { version: pub.version_no, publishedAt: pub.created_at, itemCount: pub.item_count } : null });
+});
+
+publicRoutes.get('/pharmacy/:slug/disclosures', async (c) => {
+  const p = await resolveStore(c);
+  const db = c.get('db');
+  const licences = await db.all(
+    `SELECT licence_number, licence_type, holder_name, premises, authority, valid_until, status_note
+       FROM licences WHERE pharmacy_id = ? AND is_public = 1 ORDER BY sort_order, licence_number`,
+    [p.id],
+  );
+  const pharmacists = await db.all(
+    `SELECT name, registration_number, registration_authority, qualification
+       FROM pharmacists WHERE pharmacy_id = ? AND is_public = 1 ORDER BY sort_order, name`,
+    [p.id],
+  );
+  return c.json({ licences, pharmacists });
+});
+
+const invQuery = z.object({
+  q: z.string().max(80).optional(),
+  availability: z.enum(AVAILABILITY).optional(),
+  form: z.string().max(60).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().int().min(5).max(50).default(20),
+  sort: z.enum(['name', 'name_desc', 'availability', 'mrp', 'mrp_desc']).default('name'),
+});
+
+// Sort keys map to fixed SQL fragments (never interpolate user input into ORDER BY).
+const PUBLIC_SORT: Record<string, string> = {
+  name: 'name COLLATE NOCASE, strength, pack',
+  name_desc: 'name COLLATE NOCASE DESC, strength, pack',
+  availability: "CASE availability WHEN 'in_stock' THEN 0 WHEN 'low_stock' THEN 1 WHEN 'unknown' THEN 2 ELSE 3 END, name COLLATE NOCASE",
+  mrp: 'mrp_paise IS NULL, mrp_paise, name COLLATE NOCASE',
+  mrp_desc: 'mrp_paise IS NULL, mrp_paise DESC, name COLLATE NOCASE',
+};
+
+export async function queryPublishedInventory(
+  c: Context<AppEnv>,
+  p: PharmacyRow,
+  params: z.infer<typeof invQuery>,
+) {
+  const db = c.get('db');
+  if (!p.current_publication_id) return { items: [], total: 0, page: 1, pageSize: params.pageSize, forms: [] as string[] };
+  const where = ['pharmacy_id = ?', 'publication_id = ?'];
+  const args: (string | number)[] = [p.id, p.current_publication_id];
+  const q = asciiLower((params.q ?? '').replace(/\s+/g, ' ').trim());
+  if (q) {
+    // instr() avoids LIKE wildcard injection; every term must match (name, composition, strength, manufacturer).
+    for (const term of q.split(' ').slice(0, 5)) {
+      where.push('instr(search_text, ?) > 0');
+      args.push(term);
+    }
+  }
+  if (params.availability) {
+    where.push('availability = ?');
+    args.push(params.availability);
+  }
+  if (params.form) {
+    where.push('form = ?');
+    args.push(params.form);
+  }
+  const w = where.join(' AND ');
+  const total = (await db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM published_inventory_items WHERE ${w}`, args))?.n ?? 0;
+  const priceCol = p.show_prices ? 'mrp_paise' : 'NULL AS mrp_paise';
+  const items = await db.all(
+    `SELECT name, composition, strength, pack, form, manufacturer, availability, ${priceCol}
+       FROM published_inventory_items WHERE ${w}
+      ORDER BY ${PUBLIC_SORT[p.show_prices ? params.sort : params.sort.startsWith('mrp') ? 'name' : params.sort]} LIMIT ? OFFSET ?`,
+    [...args, params.pageSize, (params.page - 1) * params.pageSize],
+  );
+  const forms = (
+    await db.all<{ form: string }>(
+      `SELECT DISTINCT form FROM published_inventory_items WHERE pharmacy_id = ? AND publication_id = ? AND form IS NOT NULL ORDER BY form`,
+      [p.id, p.current_publication_id],
+    )
+  ).map((r) => r.form);
+  return { items, total, page: params.page, pageSize: params.pageSize, forms };
+}
+
+publicRoutes.get('/pharmacy/:slug/inventory', async (c) => {
+  const p = await resolveStore(c);
+  const parsed = invQuery.safeParse(c.req.query());
+  if (!parsed.success) throw zodToApiError(parsed.error);
+  if (cacheable(c, `${p.current_publication_id ?? 'none'}:${p.show_prices}:${new URL(c.req.url).search}`)) return c.body(null, 304);
+  return c.json(await queryPublishedInventory(c, p, parsed.data));
+});

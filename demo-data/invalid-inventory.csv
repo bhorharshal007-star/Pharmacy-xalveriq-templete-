@@ -1,0 +1,8 @@
+﻿Medicine Name,Generic Name,Strength,Pack Size,Manufacturer,SKU,Quantity,MRP
+,Paracetamol,500 mg,10 tablets,Demo Pharma Labs,BAD-01,10,20
+Valid Row Medicine,Test,5 mg,10 tablets,Demo Pharma Labs,BAD-02,-5,20
+Decimal Qty Medicine,Test,5 mg,10 tablets,Demo Pharma Labs,BAD-03,2.5,20
+Bad Price Medicine,Test,5 mg,10 tablets,Demo Pharma Labs,BAD-04,10,abc
+"=HYPERLINK(""http://example.invalid"",""click"")",Test,5 mg,10 tablets,Demo Pharma Labs,BAD-05,10,20
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX,Test,5 mg,10 tablets,Demo Pharma Labs,BAD-06,10,20
+Good Medicine In Invalid File,Test,5 mg,10 tablets,Demo Pharma Labs,GOOD-01,10,20

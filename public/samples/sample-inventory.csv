@@ -1,0 +1,86 @@
+﻿Medicine Name,Generic Name,Strength,Pack Size,Manufacturer,SKU,Quantity,MRP
+Paracetamol,Paracetamol,500 mg,10 tablets,Demo Pharma Labs,DEMO-0001,0,165.96
+Paracetamol,Paracetamol,500 mg,10 tablets,Sample Remedies Ltd (fictional),DEMO-0002,166,128.75
+Paracetamol,Paracetamol,650 mg,10 tablets,Demo Pharma Labs,DEMO-0003,46,23.09
+Paracetamol,Paracetamol,650 mg,10 tablets,Sample Remedies Ltd (fictional),DEMO-0004,8,179.51
+Paracetamol Suspension,Paracetamol,125 mg/5 ml,60 ml,Demo Pharma Labs,DEMO-0005,150,74.71
+Paracetamol Suspension,Paracetamol,125 mg/5 ml,60 ml,Sample Remedies Ltd (fictional),DEMO-0006,6,163.41
+Paracetamol Suspension,Paracetamol,250 mg/5 ml,60 ml,Demo Pharma Labs,DEMO-0007,183,89.44
+Paracetamol Suspension,Paracetamol,250 mg/5 ml,60 ml,Sample Remedies Ltd (fictional),DEMO-0008,0,22.50
+Ibuprofen,Ibuprofen,200 mg,10 tablets,Demo Pharma Labs,DEMO-0009,208,147.82
+Ibuprofen,Ibuprofen,200 mg,10 tablets,Sample Remedies Ltd (fictional),DEMO-0010,30,70.60
+Ibuprofen,Ibuprofen,400 mg,10 tablets,Demo Pharma Labs,DEMO-0011,27,59.39
+Ibuprofen,Ibuprofen,400 mg,10 tablets,Sample Remedies Ltd (fictional),DEMO-0012,169,59.77
+Cetirizine,Cetirizine Hydrochloride,5 mg,10 tablets,Demo Pharma Labs,DEMO-0013,16,110.25
+Cetirizine,Cetirizine Hydrochloride,5 mg,10 tablets,Sample Remedies Ltd (fictional),DEMO-0014,146,130.83
+Cetirizine,Cetirizine Hydrochloride,10 mg,10 tablets,Demo Pharma Labs,DEMO-0015,0,52.94
+Cetirizine,Cetirizine Hydrochloride,10 mg,10 tablets,Sample Remedies Ltd (fictional),DEMO-0016,101,166.43
+Levocetirizine,Levocetirizine Dihydrochloride,5 mg,10 tablets,Demo Pharma Labs,DEMO-0017,30,154.66
+Levocetirizine,Levocetirizine Dihydrochloride,5 mg,10 tablets,Sample Remedies Ltd (fictional),DEMO-0018,6,95.63
+Amoxicillin,Amoxicillin,250 mg,10 capsules,Demo Pharma Labs,DEMO-0019,5,40.42
+Amoxicillin,Amoxicillin,250 mg,10 capsules,Sample Remedies Ltd (fictional),DEMO-0020,64,68.70
+Amoxicillin,Amoxicillin,500 mg,10 capsules,Demo Pharma Labs,DEMO-0021,162,111.47
+Amoxicillin,Amoxicillin,500 mg,10 capsules,Sample Remedies Ltd (fictional),DEMO-0022,0,117.30
+Azithromycin,Azithromycin,250 mg,3 tablets,Demo Pharma Labs,DEMO-0023,30,59.45
+Azithromycin,Azithromycin,250 mg,3 tablets,Sample Remedies Ltd (fictional),DEMO-0024,5,163.51
+Azithromycin,Azithromycin,500 mg,3 tablets,Demo Pharma Labs,DEMO-0025,63,149.33
+Azithromycin,Azithromycin,500 mg,3 tablets,Sample Remedies Ltd (fictional),DEMO-0026,9,26.84
+Metformin,Metformin Hydrochloride,500 mg,15 tablets,Demo Pharma Labs,DEMO-0027,5,39.24
+Metformin,Metformin Hydrochloride,500 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0028,124,179.04
+Metformin,Metformin Hydrochloride,1000 mg,15 tablets,Demo Pharma Labs,DEMO-0029,0,73.56
+Metformin,Metformin Hydrochloride,1000 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0030,99,18.72
+Glimepiride,Glimepiride,1 mg,15 tablets,Demo Pharma Labs,DEMO-0031,102,151.89
+Glimepiride,Glimepiride,1 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0032,12,102.42
+Glimepiride,Glimepiride,2 mg,15 tablets,Demo Pharma Labs,DEMO-0033,141,95.23
+Glimepiride,Glimepiride,2 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0034,62,16.86
+Amlodipine,Amlodipine Besylate,5 mg,15 tablets,Demo Pharma Labs,DEMO-0035,124,62.73
+Amlodipine,Amlodipine Besylate,5 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0036,0,113.30
+Amlodipine,Amlodipine Besylate,10 mg,15 tablets,Demo Pharma Labs,DEMO-0037,30,172.30
+Amlodipine,Amlodipine Besylate,10 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0038,135,35.55
+Telmisartan,Telmisartan,40 mg,15 tablets,Demo Pharma Labs,DEMO-0039,30,152.16
+Telmisartan,Telmisartan,40 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0040,109,143.75
+Telmisartan,Telmisartan,80 mg,15 tablets,Demo Pharma Labs,DEMO-0041,189,70.59
+Telmisartan,Telmisartan,80 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0042,30,90.42
+Atorvastatin,Atorvastatin Calcium,10 mg,15 tablets,Demo Pharma Labs,DEMO-0043,0,164.22
+Atorvastatin,Atorvastatin Calcium,10 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0044,157,98.82
+Atorvastatin,Atorvastatin Calcium,20 mg,15 tablets,Demo Pharma Labs,DEMO-0045,5,29.98
+Atorvastatin,Atorvastatin Calcium,20 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0046,105,171.84
+Pantoprazole,Pantoprazole Sodium,40 mg,15 tablets,Demo Pharma Labs,DEMO-0047,5,171.52
+Pantoprazole,Pantoprazole Sodium,40 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0048,137,117.48
+Omeprazole,Omeprazole,20 mg,15 capsules,Demo Pharma Labs,DEMO-0049,108,100.16
+Omeprazole,Omeprazole,20 mg,15 capsules,Sample Remedies Ltd (fictional),DEMO-0050,0,30.41
+Ranitidine,Ranitidine,150 mg,30 tablets,Demo Pharma Labs,DEMO-0051,214,119.67
+Ranitidine,Ranitidine,150 mg,30 tablets,Sample Remedies Ltd (fictional),DEMO-0052,12,62.56
+Ondansetron,Ondansetron,4 mg,10 tablets,Demo Pharma Labs,DEMO-0053,193,57.44
+Ondansetron,Ondansetron,4 mg,10 tablets,Sample Remedies Ltd (fictional),DEMO-0054,5,105.12
+Domperidone,Domperidone,10 mg,10 tablets,Demo Pharma Labs,DEMO-0055,144,54.83
+Domperidone,Domperidone,10 mg,10 tablets,Sample Remedies Ltd (fictional),DEMO-0056,203,43.06
+Oral Rehydration Salts,"Sodium Chloride, Potassium Chloride, Sodium Citrate, Dextrose",20.5 g,1 sachet,Demo Pharma Labs,DEMO-0057,0,55.12
+Oral Rehydration Salts,"Sodium Chloride, Potassium Chloride, Sodium Citrate, Dextrose",20.5 g,1 sachet,Sample Remedies Ltd (fictional),DEMO-0058,10,54.80
+Montelukast,Montelukast Sodium,10 mg,10 tablets,Demo Pharma Labs,DEMO-0059,68,24.27
+Montelukast,Montelukast Sodium,10 mg,10 tablets,Sample Remedies Ltd (fictional),DEMO-0060,9,22.31
+Salbutamol Inhaler,Salbutamol,100 mcg/dose,200 doses,Demo Pharma Labs,DEMO-0061,17,159.19
+Salbutamol Inhaler,Salbutamol,100 mcg/dose,200 doses,Sample Remedies Ltd (fictional),DEMO-0062,5,130.83
+Losartan,Losartan Potassium,25 mg,15 tablets,Demo Pharma Labs,DEMO-0063,13,67.49
+Losartan,Losartan Potassium,25 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0064,0,85.40
+Losartan,Losartan Potassium,50 mg,15 tablets,Demo Pharma Labs,DEMO-0065,160,125.72
+Losartan,Losartan Potassium,50 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0066,78,114.77
+Thyroxine,Levothyroxine Sodium,25 mcg,100 tablets,Demo Pharma Labs,DEMO-0067,198,79.72
+Thyroxine,Levothyroxine Sodium,25 mcg,100 tablets,Sample Remedies Ltd (fictional),DEMO-0068,5,27.02
+Thyroxine,Levothyroxine Sodium,50 mcg,100 tablets,Demo Pharma Labs,DEMO-0069,127,109.48
+Thyroxine,Levothyroxine Sodium,50 mcg,100 tablets,Sample Remedies Ltd (fictional),DEMO-0070,180,152.70
+Thyroxine,Levothyroxine Sodium,100 mcg,100 tablets,Demo Pharma Labs,DEMO-0071,0,80.03
+Thyroxine,Levothyroxine Sodium,100 mcg,100 tablets,Sample Remedies Ltd (fictional),DEMO-0072,23,93.03
+Vitamin D3,Cholecalciferol,60000 IU,4 capsules,Demo Pharma Labs,DEMO-0073,138,154.11
+Vitamin D3,Cholecalciferol,60000 IU,4 capsules,Sample Remedies Ltd (fictional),DEMO-0074,148,18.95
+Calcium with Vitamin D3,"Calcium Carbonate, Cholecalciferol",500 mg,15 tablets,Demo Pharma Labs,DEMO-0075,129,65.70
+Calcium with Vitamin D3,"Calcium Carbonate, Cholecalciferol",500 mg,15 tablets,Sample Remedies Ltd (fictional),DEMO-0076,7,18.02
+Folic Acid,Folic Acid,5 mg,30 tablets,Demo Pharma Labs,DEMO-0077,12,27.57
+Folic Acid,Folic Acid,5 mg,30 tablets,Sample Remedies Ltd (fictional),DEMO-0078,0,36.48
+Iron and Folic Acid,"Ferrous Ascorbate, Folic Acid",100 mg,10 tablets,Demo Pharma Labs,DEMO-0079,6,39.04
+Iron and Folic Acid,"Ferrous Ascorbate, Folic Acid",100 mg,10 tablets,Sample Remedies Ltd (fictional),DEMO-0080,165,72.65
+Cefixime,Cefixime,200 mg,10 tablets,Demo Pharma Labs,DEMO-NEW-01,30,109.00
+Fexofenadine,Fexofenadine Hydrochloride,120 mg,10 tablets,Demo Pharma Labs,DEMO-NEW-02,18,186.50
+Rabeprazole,Rabeprazole Sodium,20 mg,15 tablets,Example Healthcare (fictional),DEMO-NEW-03,4,142.00
+Nimesulide Gel (sample),Nimesulide,1% w/w,30 g,Demo Pharma Labs,DEMO-NEW-04,12,95.00
+पैरासिटामोल (हिंदी नाम उदाहरण),Paracetamol,500 mg,15 tablets,Demo Pharma Labs,DEMO-NEW-05,50,32.00

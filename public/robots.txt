@@ -1,0 +1,3 @@
+# Demo / preview builds must not be indexed. Production builds should replace this file after owner approval.
+User-agent: *
+Disallow: /

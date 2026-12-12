@@ -1,0 +1,55 @@
+export const TZ = 'Asia/Kolkata';
+
+export function formatDateTime(iso: string | null | undefined, lang: string): string {
+  if (!iso) return '';
+  return new Date(iso).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { timeZone: TZ, dateStyle: 'medium', timeStyle: 'short' });
+}
+export function formatDate(iso: string | null | undefined, lang: string): string {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { timeZone: TZ, dateStyle: 'medium' });
+}
+export function rupees(paise: number | null | undefined): string {
+  if (paise === null || paise === undefined) return '—';
+  return (paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+/** Converts a rupee string typed by the owner into integer paise (exact; no floating point). */
+export function toPaise(v: string): number | null | 'invalid' {
+  const s = v.replace(/[₹,\s]/g, '');
+  if (!s) return null;
+  const m = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(s);
+  if (!m) return 'invalid';
+  return parseInt(m[1], 10) * 100 + parseInt((m[2] ?? '0').padEnd(2, '0'), 10);
+}
+export const AVAILABILITIES = ['in_stock', 'low_stock', 'out_of_stock', 'unknown'] as const;
+export type Availability = (typeof AVAILABILITIES)[number];
+
+/** Is the store open right now (Asia/Kolkata)? Only uses simple "HH:MM" rows; returns null if unclear. */
+export function openNow(hours: { days: string; open: string; close: string }[]): boolean | null {
+  if (!hours.length) return null;
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now);
+  const wd = parts.find((p) => p.type === 'weekday')?.value ?? '';
+  const hm = `${parts.find((p) => p.type === 'hour')?.value}:${parts.find((p) => p.type === 'minute')?.value}`;
+  const order = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const full: Record<string, string> = { monday: 'Mon', tuesday: 'Tue', wednesday: 'Wed', thursday: 'Thu', friday: 'Fri', saturday: 'Sat', sunday: 'Sun' };
+  const today = order.indexOf(wd);
+  for (const h of hours) {
+    const ds = h.days.toLowerCase().match(/monday|tuesday|wednesday|thursday|friday|saturday|sunday/g);
+    if (!ds) continue;
+    const idx = ds.map((d) => order.indexOf(full[d]));
+    const covers = idx.length === 2 && /–|-|to/.test(h.days) ? today >= idx[0] && today <= idx[1] : idx.includes(today);
+    if (covers) return hm >= h.open && hm < h.close;
+  }
+  return false;
+}
+
+const HI_DAYS: Record<string, string> = {
+  monday: 'सोमवार', tuesday: 'मंगलवार', wednesday: 'बुधवार', thursday: 'गुरुवार', friday: 'शुक्रवार', saturday: 'शनिवार', sunday: 'रविवार',
+  mon: 'सोम', tue: 'मंगल', wed: 'बुध', thu: 'गुरु', fri: 'शुक्र', sat: 'शनि', sun: 'रवि',
+  daily: 'रोज़', 'every day': 'हर दिन',
+};
+/** Display-only: translates English weekday words in owner-entered hours text when the site is in Hindi. */
+export function localiseDays(text: string, lang: string): string {
+  if (lang !== 'hi') return text;
+  return text.replace(/\b(every day|daily|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)\b/gi, (m) => HI_DAYS[m.toLowerCase()] ?? m);
+}

@@ -1,0 +1,23 @@
+# Cloudflare Workers config — prepared for a FUTURE deployment only. Nothing is deployed by this project.
+# Before any real deployment: create a D1 database (free tier) with explicit owner approval,
+# put its id below, and set APP_MODE/PUBLIC_BASE_URL as Worker vars.
+name = "xalveriq-pharmacy"
+main = "worker/index.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/basic", "/basic/*"]
+
+[vars]
+APP_MODE = "demo"
+DEFAULT_STORE_SLUG = "sharma-medical-store-demo"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pharmacy_db"
+database_id = "00000000-0000-0000-0000-000000000000" # placeholder — replace only after approval
+migrations_dir = "migrations"
