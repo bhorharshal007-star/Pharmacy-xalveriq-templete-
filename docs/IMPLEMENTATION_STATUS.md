@@ -78,7 +78,7 @@ Bugs found and fixed during verification: `.section` padding removed mobile side
 
 | # | Item | Status | Key files |
 |---|---|---|---|
-| T1 | Safe checkpoint before work (local commit `6283ac4`, nothing pushed) | verified | — |
+| T1 | Safe checkpoint before work (local commit `5131e2a`, nothing pushed) | verified | — |
 | T2 | Template config: site title/description, map link, six homepage section toggles, logo/storefront/pharmacist photo (migration 0003, applied without reset) | verified | `migrations/0003_template_config.sql`, `worker/services/media.ts`, `worker/routes/owner-media.ts` |
 | T3 | Public site redesign per `PHARMACY_WEBSITE_LAYOUT.md`: utility bar (today's hours, open/closed from configured hours, phone, language), header with logo + call action, hero with search and last update, storefront/info panel, quick access (6 working links), live availability preview, about/services, licence & pharmacist, contact & hours, 3-column footer; breadcrumbed inner pages; combined `/licence` page (`/pharmacist` redirects) | verified | `src/public-site/*`, `src/styles.css`, `src/ui/icons.tsx` |
 | T4 | Demo-safe contact actions: fictional stores show an explanatory dialog instead of tel:/WhatsApp/map links | verified (E2E) | `src/public-site/contact.tsx` |
@@ -150,5 +150,5 @@ Website repo: `OneDrive/Documents/Claude Code website` (static Vercel site, remo
 - Build: fonts are never inlined as data: URLs (CSP font-src is 'self'). ESLint ignores generated `deploy/`.
 - Checks: lint 0, typecheck 0, vitest 69/69, e2e 12/12; no overflow at 390/1440 on all public pages; Hindi heading checked.
 - Website (pushed, live 14 Dec 2026): xalveriq.vercel.app now leads with Pharmacy Discovery (default hero demo tab, first service card, first Our Work showcase); pharmacy screenshots refreshed to the glass design; animated How-it-works connectors on `/industries/pharmacy/`. Website commits e080407, 56b5270.
-- Still open: GitHub remote for this repo (waiting for the exact repo URL); `origin` currently points to a repo that does not exist.
-- 14 Dec 2026: owner dashboard, login and QR poster moved onto the glass theme (commit 59b9c21; lint/typecheck clean, vitest 69/69, e2e 12/12); demo redeployed to Vercel. Website pharmacy page: new dashboard/upload/history/QR screenshots, animated feature tiles and auto-advancing gallery (reduced-motion safe).
+- GitHub: source pushed 14 Dec 2026 to https://github.com/bhorharshal007-star/Pharmacy-xalveriq-templete- (public, branch `main`). Commit author emails use the GitHub no-reply address; the Vercel demo still deploys from the generated `deploy/vercel-demo` bundle via the CLI, not from Git.
+- 14 Dec 2026: owner dashboard, login and QR poster moved onto the glass theme (commit a73e459; lint/typecheck clean, vitest 69/69, e2e 12/12); demo redeployed to Vercel. Website pharmacy page: new dashboard/upload/history/QR screenshots, animated feature tiles and auto-advancing gallery (reduced-motion safe).
