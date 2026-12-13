@@ -41,3 +41,16 @@ To refresh the demo data later: repeat step 2, then delete and reload. Ask Claud
 ## Before relying on it commercially
 
 Read Cloudflare's current free-plan terms and limits. Don't assume any free plan suits business use without checking.
+
+## Live on Vercel (13 Dec 2026)
+
+**https://xalveriq-pharmacy-demo.vercel.app** · Vercel project `xalveriq-pharmacy-demo` (account bhorharshal007-star), separate from the Xalveriq website project.
+
+How it works: the website files are served as static files; one Vercel function (`scripts/vercel-demo/handler.ts`) runs the same app in production mode against a read-only copy of the fictional demo data. Each server instance works on its own temporary copy, so nothing a visitor does is saved or shared.
+
+Checked live: home, medicine search, licence pages 200; demo owner login refused; owner API 401; `/data/demo.db` and other bundle files not downloadable; `X-Robots-Tag: noindex`.
+
+Redeploy after changes (PowerShell, in this folder):
+`npm run build` → `npm run demo:export` → `npm run demo:vercel -- https://xalveriq-pharmacy-demo.vercel.app` → `cd deploy/vercel-demo` → `npx vercel deploy --prod`
+
+Vercel's free Hobby plan is for non-commercial use. Treat this as a demo link only; client stores need a plan that allows commercial use.

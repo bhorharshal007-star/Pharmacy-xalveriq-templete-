@@ -22,3 +22,6 @@ Xalveriq-Claude-Code-Kit.zip
 # Internal pharmacy prospect lists (never public, never committed)
 prospects/*
 !prospects/TEMPLATE.csv
+
+# Generated deploy bundles (contain demo data)
+deploy/

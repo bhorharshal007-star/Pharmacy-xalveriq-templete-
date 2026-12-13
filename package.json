@@ -28,7 +28,8 @@
     "build": "vite build",
     "audit:deps": "npm audit --omit=dev",
     "client:serve": "node --disable-warning=ExperimentalWarning --import tsx scripts/client-serve.ts",
-    "demo:export": "node --disable-warning=ExperimentalWarning --import tsx scripts/public-demo-export.ts"
+    "demo:export": "node --disable-warning=ExperimentalWarning --import tsx scripts/public-demo-export.ts",
+    "demo:vercel": "node scripts/vercel-demo/build.mjs"
   },
   "dependencies": {
     "@fontsource/google-sans-flex": "^5.3.5",
