@@ -18,3 +18,7 @@ exports/
 
 # Kit archive (source material, not app code)
 Xalveriq-Claude-Code-Kit.zip
+
+# Internal pharmacy prospect lists (never public, never committed)
+prospects/*
+!prospects/TEMPLATE.csv

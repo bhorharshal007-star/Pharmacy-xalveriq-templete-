@@ -125,3 +125,10 @@ Website repo: `OneDrive/Documents/Claude Code website` (static Vercel site, remo
 - Checks run: site `npm test` 37/37; browser checks of fonts, keyboard tabs, form pre-selection, no overflow at 360/390/768/1024/1440 on both pages. ESLint has no HTML config, so it doesn't lint these files.
 - Demo: the app runs only locally, so "View demo" is a Google Meet demo request. No localhost links or demo logins are on the site.
 - Next: user approval to push (Vercel auto-deploys from GitHub). Confirm Vercel plan suits commercial use (Hobby is for non-commercial use). If `xalveriq-shared.css` drifts from `index.html`, the test fails; re-copy the `<style>` block.
+
+## Phase 5 — Pharmacy Discovery as a Xalveriq product (13 Dec 2026)
+
+- Website commit on `main` (local, **not pushed**): service card, hero product switch, Our Work showcase, pharmacy pricing row and Free Pharmacy Website Audit, five pharmacy form options, shorter visual `/industries/pharmacy/` page.
+- Checks: site `npm test` 38/38; browser checks: fonts are the site's own (Bricolage Grotesque / Inter / JetBrains Mono), switch works by keyboard, form pre-selection and WhatsApp message, gallery, no overflow at 360–1440 px.
+- Internal prospect workflow: `docs/PROSPECT_RESEARCH.md` + `prospects/TEMPLATE.csv`; real prospect files are git-ignored.
+- QR screenshot: demo store `public_url` was set to the public pharmacy page only for the capture, then restored to the local value.
