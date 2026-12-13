@@ -151,3 +151,4 @@ Website repo: `OneDrive/Documents/Claude Code website` (static Vercel site, remo
 - Checks: lint 0, typecheck 0, vitest 69/69, e2e 12/12; no overflow at 390/1440 on all public pages; Hindi heading checked.
 - Website (pushed, live 14 Dec 2026): xalveriq.vercel.app now leads with Pharmacy Discovery (default hero demo tab, first service card, first Our Work showcase); pharmacy screenshots refreshed to the glass design; animated How-it-works connectors on `/industries/pharmacy/`. Website commits e080407, 56b5270.
 - Still open: GitHub remote for this repo (waiting for the exact repo URL); `origin` currently points to a repo that does not exist.
+- 14 Dec 2026: owner dashboard, login and QR poster moved onto the glass theme (commit 59b9c21; lint/typecheck clean, vitest 69/69, e2e 12/12); demo redeployed to Vercel. Website pharmacy page: new dashboard/upload/history/QR screenshots, animated feature tiles and auto-advancing gallery (reduced-motion safe).
