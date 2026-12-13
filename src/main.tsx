@@ -1,6 +1,7 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import '@fontsource-variable/plus-jakarta-sans/wght.css';
 import '@fontsource/google-sans-flex/latin-400.css';
 import '@fontsource/google-sans-flex/latin-500.css';
 import '@fontsource/google-sans-flex/latin-600.css';

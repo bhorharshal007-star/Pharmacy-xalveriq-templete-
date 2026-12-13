@@ -13,6 +13,8 @@ export default defineConfig({
   build: {
     target: 'es2020',
     sourcemap: false,
+    // Never inline fonts as data: URLs; the Content-Security-Policy only allows fonts from 'self'.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
     rollupOptions: {
       output: {
         manualChunks(id) {

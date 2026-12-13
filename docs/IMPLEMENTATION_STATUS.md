@@ -139,3 +139,13 @@ Website repo: `OneDrive/Documents/Claude Code website` (static Vercel site, remo
 - Checks: lint 0, typecheck 0, vitest 69/69; SQL replay 0 FK violations; production-mode server: public pages OK, demo login refused, owner API 401.
 - Blocked here: `wrangler dev --local` (Windows Smart App Control blocks workerd.exe); GitHub CLI not installed; Cloudflare not signed in.
 - Next: owner creates an empty private GitHub repo → push; owner runs `npx wrangler login` and approves the deploy.
+- Update: demo deployed to Vercel instead (https://xalveriq-pharmacy-demo.vercel.app, project `xalveriq-pharmacy-demo`). GitHub remote still waiting for the correct repo URL.
+
+## Phase 7 — Glass redesign of the public demo site (14 Dec 2026)
+
+- Public site only (`.site` scope; owner dashboard unchanged): frosted-glass theme on a mint wash, Plus Jakarta Sans (self-hosted via `@fontsource-variable`), glossy green buttons, green table headers, new hero headline, trust strip (licence, pharmacist, location, hours), "Check a medicine in three steps" section.
+- Motion (CSS transform/opacity, off with prefers-reduced-motion): staged hero entrance, moving headline gradient, typed search examples, floating photo with orbit curves, scroll reveal, pulsing status dots.
+- Hero photo: Pexels free-licence photo (`src/assets/CREDITS.md`), shown only on demo stores; real stores use their storefront photo.
+- Not included on purpose: "Govt. verified" badge, prescription upload, "real-time" claims.
+- Build: fonts are never inlined as data: URLs (CSP font-src is 'self'). ESLint ignores generated `deploy/`.
+- Checks: lint 0, typecheck 0, vitest 69/69, e2e 12/12; no overflow at 390/1440 on all public pages; Hindi heading checked.

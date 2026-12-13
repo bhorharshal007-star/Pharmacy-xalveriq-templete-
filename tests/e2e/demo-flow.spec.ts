@@ -19,7 +19,7 @@ test.describe.configure({ mode: 'serial' });
 
 test('public search, filters and language switch', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your trusted neighbourhood pharmacy.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Find your medicines at your local pharmacy.' })).toBeVisible();
   await expect(page.getByText(/fictional store/i).first()).toBeVisible();
   await page.getByPlaceholder('e.g. Paracetamol 500').fill('paracetamol');
   await page.getByRole('button', { name: 'Search' }).click();

@@ -9,6 +9,8 @@ import { OpenStatus, TodayHours } from './PublicLayout.tsx';
 import { StatusChip } from './MedicineSearch.tsx';
 import { addressLine, useStore, type PublicProfile } from './store.tsx';
 import { PageHeader } from './PageHeader.tsx';
+import { Reveal, useTypedText } from './motion.tsx';
+import heroPharmacist from '../assets/hero-pharmacist.webp';
 
 interface Licence {
   licence_number: string;
@@ -121,7 +123,7 @@ function MedicinePreview() {
   const showPrices = store.showPrices;
   return (
     <section className="section">
-      <div className="container">
+      <Reveal className="container">
         <SectionHead
           title={t('avail.title')}
           lead={t('avail.lead')}
@@ -180,7 +182,7 @@ function MedicinePreview() {
           <PublishedLine />
           {store.profile.is_demo && <p className="small sample-note">{t('avail.sample')}</p>}
         </div>
-      </div>
+      </Reveal>
     </section>
   );
 }
@@ -216,45 +218,153 @@ function QuickAccess({ p }: { p: PublicProfile }) {
   );
 }
 
+/** Glass strip under the hero: licence, pharmacist, location, hours — facts the store itself provided. */
+function TrustStrip({ p, d }: { p: PublicProfile; d: Disclosures | null }) {
+  const { t, pick } = useI18n();
+  const lic = d?.licences[0];
+  const ph = d?.pharmacists[0];
+  const items: { to: string; icon: ReactNode; title: string; value: ReactNode }[] = [
+    { to: '/licence#licence', icon: <IconBadge />, title: t('lic.number'), value: lic?.licence_number ?? (d ? t('common.notProvided') : '…') },
+    {
+      to: '/licence#pharmacist',
+      icon: <IconUser />,
+      title: t('lp.pharmacistTitle'),
+      value: ph ? `${ph.name}${ph.registration_number ? ` · ${ph.registration_number}` : ''}` : d ? t('common.notProvided') : '…',
+    },
+    { to: '/contact#location', icon: <IconPin />, title: t('quick.location'), value: [p.city, p.state].filter(Boolean).join(', ') || addressLine(p, pick) || t('common.notProvided') },
+    { to: '/contact#hours', icon: <IconClock />, title: t('home.hours'), value: <TodayHours p={p} /> },
+  ];
+  return (
+    <div className="container">
+      <ul className="trust-strip" aria-label={t('home.licencePharmacist')}>
+        {items.map((i) => (
+          <li key={i.to}>
+            <Link to={i.to} className="trust-item">
+              <span className="trust-icon">{i.icon}</span>
+              <span className="trust-text">
+                <span className="trust-title">{i.title}</span>
+                <span className="trust-value">{i.value}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const SEARCH_EXAMPLES = ['Paracetamol 500', 'Cetirizine 10 mg', 'Amoxicillin 250', 'ORS sachet', 'Vitamin D3'];
+
+/** Hero search with a gently typed example in the placeholder. */
+function HeroSearch() {
+  const { t } = useI18n();
+  const nav = useNavigate();
+  const [q, setQ] = useState('');
+  const [focused, setFocused] = useState(false);
+  const typed = useTypedText(SEARCH_EXAMPLES, !q && !focused);
+  return (
+    <form
+      role="search"
+      className="hero-search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        nav(q.trim() ? `/medicines?q=${encodeURIComponent(q.trim())}` : '/medicines');
+      }}
+    >
+      <label htmlFor="home-q" className="visually-hidden">
+        {t('med.searchLabel')}
+      </label>
+      <div className="search-box search-lg">
+        <IconSearch size={22} />
+        <input
+          id="home-q"
+          type="search"
+          maxLength={80}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder={`${t('med.eg')} ${typed}`}
+        />
+        <button className="btn btn-primary" type="submit">
+          {t('med.search')}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Three plain steps for visitors, joined by a flowing curve. */
+function HowItWorks() {
+  const { t } = useI18n();
+  const steps = [
+    { icon: <IconSearch size={22} />, title: t('steps.1t'), desc: t('steps.1d') },
+    { icon: <IconCheck size={22} />, title: t('steps.2t'), desc: t('steps.2d') },
+    { icon: <IconPin size={22} />, title: t('steps.3t'), desc: t('steps.3d') },
+  ];
+  return (
+    <section className="section steps-section" aria-labelledby="steps-h">
+      <div className="container">
+        <Reveal>
+          <h2 id="steps-h" className="steps-title">
+            {t('steps.title')}
+          </h2>
+        </Reveal>
+        <div className="steps-wrap">
+          <svg className="steps-curve" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="steps-grad" x1="0" x2="1">
+                <stop offset="0" stopColor="#14b37d" stopOpacity="0.15" />
+                <stop offset="0.5" stopColor="#0a8a5c" stopOpacity="0.9" />
+                <stop offset="1" stopColor="#38bdf8" stopOpacity="0.2" />
+              </linearGradient>
+            </defs>
+            <path d="M0 70 C 160 10, 330 120, 500 60 S 840 0, 1000 60" />
+          </svg>
+          <ol className="steps">
+            {steps.map((st, n) => (
+              <Reveal as="li" key={st.title} delay={n * 140} className="step">
+                <span className="step-num">{n + 1}</span>
+                <span className="step-icon">{st.icon}</span>
+                <h3>{st.title}</h3>
+                <p>{st.desc}</p>
+              </Reveal>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function HomePage() {
   const { t, pick } = useI18n();
   const { store } = useStore();
-  const nav = useNavigate();
-  const [q, setQ] = useState('');
   const { d } = useDisclosures();
   if (!store) return null;
   const p = store.profile;
   const s = p.sections;
   const name = pick(p.business_name, p.business_name_hi);
   const about = pick(p.about, p.about_hi);
+  // A store's own photo wins; the illustrative photo is only used on the fictional demo store.
+  const heroImg = p.storefront_url ?? (p.is_demo ? heroPharmacist : null);
   return (
     <>
       <section className="hero">
         <div className="container hero-grid">
           <div className="hero-main">
-            <p className="eyebrow">{name}</p>
-            <h1>{t('home.heading')}</h1>
+            <p className="eyebrow">
+              <IconPill size={16} />
+              {name}
+            </p>
+            <h1>
+              {t('home.headingA')} <span className="accent-text">{t('home.headingB')}</span>
+            </h1>
             <p className="lead">{t('home.lead')}</p>
-            <form
-              role="search"
-              className="hero-search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                nav(q.trim() ? `/medicines?q=${encodeURIComponent(q.trim())}` : '/medicines');
-              }}
-            >
-              <label htmlFor="home-q" className="visually-hidden">
-                {t('med.searchLabel')}
-              </label>
-              <div className="search-box search-lg">
-                <IconSearch size={22} />
-                <input id="home-q" type="search" maxLength={80} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('med.searchPlaceholder')} />
-                <button className="btn btn-primary" type="submit">
-                  {t('med.search')}
-                </button>
-              </div>
-            </form>
+            <HeroSearch />
             <div className="hero-actions">
+              <ContactAction kind="whatsapp" p={p} />
+              <ContactAction kind="directions" p={p} />
               <Link to="/medicines" className="btn">
                 <IconPill size={18} />
                 {t('home.browse')}
@@ -263,9 +373,21 @@ export function HomePage() {
             <PublishedLine className="small muted hero-updated" />
           </div>
           <aside className="hero-side" aria-label={t('home.storeInfo')}>
-            {p.storefront_url && <img className="storefront" src={p.storefront_url} alt={t('home.storefrontAlt', { name })} loading="eager" />}
-            <div className="info-panel">
-              <div className="info-row">
+            {heroImg && (
+              <div className="hero-orbit" aria-hidden="true">
+                <span className="orbit-ring" />
+                <span className="orbit-arc">
+                  <i />
+                </span>
+              </div>
+            )}
+            {heroImg && (
+              <figure className="hero-photo">
+                <img src={heroImg} alt={p.storefront_url ? t('home.storefrontAlt', { name }) : t('home.heroPhotoAlt')} width={440} height={400} loading="eager" />
+              </figure>
+            )}
+            <div className={`info-panel${heroImg ? ' info-float' : ''}`}>
+              <div className="info-row info-address">
                 <IconPin size={20} />
                 <div>
                   <div className="info-label">{t('home.address')}</div>
@@ -284,19 +406,22 @@ export function HomePage() {
                 </div>
               </div>
               <div className="info-actions">
-                <ContactButtons p={p} />
+                <ContactAction kind="call" p={p} variant="primary" />
               </div>
             </div>
           </aside>
         </div>
+        {s.licence_pharmacist && <TrustStrip p={p} d={d} />}
       </section>
 
-      {s.quick_access && <QuickAccess p={p} />}
+      <HowItWorks />
+      {/* The trust strip already covers licence, pharmacist, location and hours. */}
+      {s.quick_access && !s.licence_pharmacist && <QuickAccess p={p} />}
       {s.medicines_preview && <MedicinePreview />}
 
       {((s.about && about) || (s.services && p.services.length > 0)) && (
         <section className="section section-alt">
-          <div className="container two-col">
+          <Reveal className="container two-col">
             {s.about && about && (
               <div>
                 <h2>{t('about.heading')}</h2>
@@ -319,13 +444,13 @@ export function HomePage() {
                 </ul>
               </div>
             )}
-          </div>
+          </Reveal>
         </section>
       )}
 
       {s.licence_pharmacist && (
         <section className="section">
-          <div className="container">
+          <Reveal className="container">
             <SectionHead
               title={t('lp.title')}
               lead={t('lp.lead')}
@@ -349,13 +474,13 @@ export function HomePage() {
                 {d?.pharmacists[0] ? <PharmacistCard ph={d.pharmacists[0]} compact /> : <p className="muted">{d ? t('ph.empty') : t('common.loading')}</p>}
               </div>
             </div>
-          </div>
+          </Reveal>
         </section>
       )}
 
       {s.contact && (
         <section className="section section-alt" id="visit">
-          <div className="container two-col">
+          <Reveal className="container two-col">
             <div>
               <h2>{t('contact.heading')}</h2>
               <p className="muted">{t('contact.lead')}</p>
@@ -383,7 +508,7 @@ export function HomePage() {
               <h2>{t('home.hours')}</h2>
               <HoursList p={p} />
             </div>
-          </div>
+          </Reveal>
         </section>
       )}
     </>

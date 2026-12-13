@@ -339,6 +339,9 @@
   "err.forbidden": "You do not have permission for this action.",
   "err.network": "Cannot reach the server. Check that it is running.",
   "home.heading": "Your trusted neighbourhood pharmacy.",
+  "home.headingA": "Find your medicines",
+  "home.headingB": "at your local pharmacy.",
+  "home.heroPhotoAlt": "Illustrative photo of a pharmacist",
   "home.storeInfo": "Store information",
   "home.licencePharmacist": "Licence and pharmacist details",
   "med.sort": "Sort by",
@@ -447,5 +450,13 @@
   "prof.imageHelp": "PNG, JPEG or WebP, up to 600 KB.",
   "prof.imageType": "Please choose a PNG, JPEG or WebP image.",
   "prof.imageSize": "The image is larger than 600 KB. Please choose a smaller file.",
-  "prof.imageConsent": "Upload only photos you own or are authorised to use. Images are shown on the public website immediately."
+  "prof.imageConsent": "Upload only photos you own or are authorised to use. Images are shown on the public website immediately.",
+  "med.eg": "e.g.",
+  "steps.title": "Check a medicine in three steps",
+  "steps.1t": "Search",
+  "steps.1d": "Type a medicine, generic name or strength.",
+  "steps.2t": "Check availability",
+  "steps.2d": "See the stock status the pharmacy last published.",
+  "steps.3t": "Call or visit",
+  "steps.3d": "Confirm with the pharmacist, then pick it up at the store."
 }
