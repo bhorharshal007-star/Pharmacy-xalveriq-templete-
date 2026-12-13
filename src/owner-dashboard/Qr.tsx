@@ -70,16 +70,18 @@ export default function QrPage() {
             </button>
           </div>
           <div className={`poster print-area ${variant}`} data-testid="qr-poster">
-            <h2>{data!.profile.business_name}</h2>
-            {data!.profile.business_name_hi && <p lang="hi">{data!.profile.business_name_hi}</p>}
-            <p style={{ fontWeight: 500 }}>
+            <div className="poster-head">
+              <h2>{data!.profile.business_name}</h2>
+              {data!.profile.business_name_hi && <p lang="hi">{data!.profile.business_name_hi}</p>}
+            </div>
+            <p className="poster-lead">
               {t('qr.posterHeading')}
               <br />
               <span lang="hi">{t('qr.posterHeadingHi')}</span>
             </p>
             {/* SVG markup is produced locally by the qrcode library from a validated URL (no user HTML). */}
-            <div className="qr" role="img" aria-label={`QR code: ${url}`} dangerouslySetInnerHTML={{ __html: svg }} />
-            <p className="small">
+            <div className="qr poster-qr" role="img" aria-label={`QR code: ${url}`} dangerouslySetInnerHTML={{ __html: svg }} />
+            <p className="poster-scan">
               {t('qr.posterScan')} · <span lang="hi">{t('qr.posterScanHi')}</span>
             </p>
             <p className="url">{url}</p>
