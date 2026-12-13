@@ -8,7 +8,7 @@ Status values: `pending` · `in progress` · `verified` · `blocked`.
 
 | Track | State |
 |---|---|
-| **Local demo readiness** | **Ready.** Built app runs at http://127.0.0.1:8787 with the fictional demo store; all automated checks below pass. |
+| **Local demo readiness** | **Ready.** Built app runs at http://127.0.0.1:8787 (demo store) and http://127.0.0.1:8790 (second fictional store); all automated checks pass (see Template V2 section). |
 | **Commercial production readiness** | **Not ready.** Needs a real client's verified documents, regulatory verification, approved hosting (D1/Workers), a real domain, a password-reset flow and an independent security review. See "Open items". |
 
 ## Phases
@@ -67,9 +67,50 @@ Bugs found and fixed during verification: `.section` padding removed mobile side
 - Regulatory checklist items are placeholders for the owner to verify with official sources; nothing claims government approval.
 - No email/SMS sending; the stock reminder is an in-dashboard due date plus an `.ics` calendar file.
 - Accessibility checked informally (labels, focus, keyboard dialogs, reduced motion); no formal WCAG audit run.
-- Git: repository initialised, **no commits made, nothing pushed**.
+- Git: local commits only, **nothing pushed**.
 
 ## Next task
 
 1. Owner/operator review of the demo; collect feedback.
 2. Before any real client: add password-reset-by-operator command, run an independent security review (`03_INDEPENDENT_QA.md`), test against a local D1 (`npm run dev:worker`) and decide hosting with explicit approval.
+
+## Template V2 redesign (13 Dec 2026) — verified locally
+
+| # | Item | Status | Key files |
+|---|---|---|---|
+| T1 | Safe checkpoint before work (local commit `6283ac4`, nothing pushed) | verified | — |
+| T2 | Template config: site title/description, map link, six homepage section toggles, logo/storefront/pharmacist photo (migration 0003, applied without reset) | verified | `migrations/0003_template_config.sql`, `worker/services/media.ts`, `worker/routes/owner-media.ts` |
+| T3 | Public site redesign per `PHARMACY_WEBSITE_LAYOUT.md`: utility bar (today's hours, open/closed from configured hours, phone, language), header with logo + call action, hero with search and last update, storefront/info panel, quick access (6 working links), live availability preview, about/services, licence & pharmacist, contact & hours, 3-column footer; breadcrumbed inner pages; combined `/licence` page (`/pharmacist` redirects) | verified | `src/public-site/*`, `src/styles.css`, `src/ui/icons.tsx` |
+| T4 | Demo-safe contact actions: fictional stores show an explanatory dialog instead of tel:/WhatsApp/map links | verified (E2E) | `src/public-site/contact.tsx` |
+| T5 | Dashboard: white sidebar with grouped icons and blue active state, logout in sidebar, restyled login; Business information gains website settings, section toggles and image uploads; pharmacist photo upload | verified (browser + E2E) | `src/owner-dashboard/DashboardApp.tsx`, `Profile.tsx` |
+| T6 | Reusable provisioning: `client:create` branding/import/publish options, isolated DB per customer, `preview.env`/`deploy.env.example`; `client:serve` | verified | `scripts/client-create.ts`, `scripts/client-serve.ts`, `docs/CLIENT_ONBOARDING.md` |
+| T7 | Second fictional pharmacy "Green Cross Chemists (Sample)" on port 8790, isolation proven | verified | `clients/green-cross-chemists-sample/` |
+
+Font: Google Sans Flex (OFL, via @fontsource — the openly licensed release of Google Sans) with Noto Sans Devanagari for Hindi. No paid fonts or services.
+
+### Commands run after the redesign and actual results (13 Dec 2026)
+| Command | Result |
+|---|---|
+| `npm run lint` | 0 problems |
+| `npm run typecheck` | 0 errors |
+| `npx vitest run` | **7 files, 69 tests passed** (7 new in `template.test.ts`) |
+| `npx playwright test` | **12 passed** (3 new: homepage sections + demo contact preview + licence page; mobile menu at 390 px; branding settings + logo on public site). Overflow checked at 360/390/768/1024/1440 px on 6 pages. First runs failed on two outdated selectors (logo found in header *and* footer; first `svg` is now a menu icon) — selectors narrowed, no behaviour weakened. |
+| `npx vite build` | success |
+| `npm run db:backup` then `npm run db:migrate:local` | backup written; 0003 applied; demo data intact (127 items, 3 publications) |
+| `client:create` second store with `--import --publish` | 12/12 rows valid, published; public 200, login 200 |
+| `curl` isolation checks between 8787 and 8790 | cross-store slugs, images and searches return 404 / 0 results |
+
+Screenshots (`docs/testing/screenshots/`): `public-home-{360,390,768,1024,1440}.png`, `public-licence-pharmacist.png`, `public-medicines-360.png`, `public-search-desktop.png`, `dashboard-profile-branding.png`, `dashboard-history.png`, `dashboard-qr.png`, `second-store-home-{1440,390}.png`.
+
+### Limitations from this phase
+- The JSON backup export does not include image bytes (the SQLite backup does).
+- `client:serve` previews run in demo mode only (plain http on 127.0.0.1); an https private preview needs approved hosting.
+- The second store's owner password was printed once by the script and not kept; reset via a new `client:create` run if a dashboard demo of that store is needed.
+- The security notes for this phase are a self-review, not an independent audit.
+
+### How to run / restart
+```powershell
+npm run build
+npm start                     # demo store: http://127.0.0.1:8787  (restart after every build)
+npm run client:serve -- --slug green-cross-chemists-sample   # second store: http://127.0.0.1:8790
+```

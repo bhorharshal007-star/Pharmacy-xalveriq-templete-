@@ -8,6 +8,8 @@ import { publicRoutes } from './routes/public.ts';
 import { inventoryRoutes } from './routes/owner-inventory.ts';
 import { storeRoutes } from './routes/owner-store.ts';
 import { basicRoutes } from './routes/basic.ts';
+import { mediaRoutes } from './routes/owner-media.ts';
+import { MEDIA_MAX_BYTES } from './services/media.ts';
 import { IMPORT_LIMITS } from './services/import-parse.ts';
 
 export function createApp() {
@@ -15,8 +17,11 @@ export function createApp() {
   app.use('*', securityHeaders);
   app.use('*', contextMiddleware);
   app.use('/api/owner/import/preview', bodyLimit({ maxSize: IMPORT_LIMITS.maxFileBytes + 64 * 1024, onError: (c) => c.json({ error: { code: 'file_too_large', message: 'Files must be 5 MB or smaller' } }, 413) }));
+  const isImageUpload = (path: string, method: string) => method === 'POST' && /^\/api\/owner\/(media\/(logo|storefront)|pharmacists\/[^/]+\/photo)$/.test(path);
   app.use('/api/*', async (c, next) => {
     if (c.req.path === '/api/owner/import/preview') return next();
+    if (isImageUpload(c.req.path, c.req.method))
+      return bodyLimit({ maxSize: MEDIA_MAX_BYTES + 16 * 1024, onError: (cc) => cc.json({ error: { code: 'image_too_large', message: 'Images must be 600 KB or smaller' } }, 413) })(c, next);
     return bodyLimit({ maxSize: 64 * 1024, onError: (cc) => cc.json({ error: { code: 'payload_too_large', message: 'Request too large' } }, 413) })(c, next);
   });
   app.use('*', sessionMiddleware);
@@ -27,6 +32,7 @@ export function createApp() {
   app.use('/api/owner/*', requireSession);
   app.route('/api/owner', inventoryRoutes);
   app.route('/api/owner', storeRoutes);
+  app.route('/api/owner', mediaRoutes);
   app.route('/basic', basicRoutes);
   app.all('/api/*', (c) => c.json({ error: { code: 'not_found', message: 'Not found' } }, 404));
 

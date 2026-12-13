@@ -23,24 +23,37 @@ export function toPaise(v: string): number | null | 'invalid' {
 export const AVAILABILITIES = ['in_stock', 'low_stock', 'out_of_stock', 'unknown'] as const;
 export type Availability = (typeof AVAILABILITIES)[number];
 
-/** Is the store open right now (Asia/Kolkata)? Only uses simple "HH:MM" rows; returns null if unclear. */
-export function openNow(hours: { days: string; open: string; close: string }[]): boolean | null {
-  if (!hours.length) return null;
-  const now = new Date();
+type HoursRow = { days: string; open: string; close: string; note?: string };
+function nowParts(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now);
   const wd = parts.find((p) => p.type === 'weekday')?.value ?? '';
   const hm = `${parts.find((p) => p.type === 'hour')?.value}:${parts.find((p) => p.type === 'minute')?.value}`;
-  const order = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const full: Record<string, string> = { monday: 'Mon', tuesday: 'Tue', wednesday: 'Wed', thursday: 'Thu', friday: 'Fri', saturday: 'Sat', sunday: 'Sun' };
-  const today = order.indexOf(wd);
+  return { wd, hm };
+}
+const ORDER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const FULL: Record<string, string> = { monday: 'Mon', tuesday: 'Tue', wednesday: 'Wed', thursday: 'Thu', friday: 'Fri', saturday: 'Sat', sunday: 'Sun' };
+
+/** Today's hours row (Asia/Kolkata), matched from simple owner-entered day text such as "Monday – Saturday". */
+export function todayHours<T extends HoursRow>(hours: T[], now = new Date()): T | null {
+  const today = ORDER.indexOf(nowParts(now).wd);
   for (const h of hours) {
-    const ds = h.days.toLowerCase().match(/monday|tuesday|wednesday|thursday|friday|saturday|sunday/g);
+    const ds = h.days.toLowerCase().match(/monday|tuesday|wednesday|thursday|friday|saturday|sunday|daily|every day/g);
     if (!ds) continue;
-    const idx = ds.map((d) => order.indexOf(full[d]));
+    if (ds.includes('daily') || ds.includes('every day')) return h;
+    const idx = ds.map((d) => ORDER.indexOf(FULL[d]));
     const covers = idx.length === 2 && /–|-|to/.test(h.days) ? today >= idx[0] && today <= idx[1] : idx.includes(today);
-    if (covers) return hm >= h.open && hm < h.close;
+    if (covers) return h;
   }
-  return false;
+  return null;
+}
+
+/** Is the store open right now (Asia/Kolkata)? Returns null when no hours are configured. */
+export function openNow(hours: HoursRow[], now = new Date()): boolean | null {
+  if (!hours.length) return null;
+  const h = todayHours(hours, now);
+  if (!h) return false;
+  const { hm } = nowParts(now);
+  return hm >= h.open && hm < h.close;
 }
 
 const HI_DAYS: Record<string, string> = {

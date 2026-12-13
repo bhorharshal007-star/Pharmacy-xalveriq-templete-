@@ -8,7 +8,91 @@ interface Hours {
   open: string;
   close: string;
 }
-type Profile = { [k: string]: string | boolean | null | Hours[] | string[]; hours: Hours[]; services: string[] };
+type Sections = Record<SectionKey, boolean>;
+type Profile = {
+  [k: string]: string | boolean | null | Hours[] | string[] | Sections;
+  hours: Hours[];
+  services: string[];
+  sections: Sections;
+};
+const SECTION_KEYS = ['quick_access', 'medicines_preview', 'about', 'services', 'licence_pharmacist', 'contact'] as const;
+type SectionKey = (typeof SECTION_KEYS)[number];
+const MAX_IMAGE = 600 * 1024;
+
+/** Upload / replace / remove one image. Uploads happen immediately, outside the main form. */
+function ImageField({ label, url, endpoint, editable, wide = false, onChange }: { label: string; url: string | null; endpoint: string; editable: boolean; wide?: boolean; onChange: () => void }) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const id = 'img-' + endpoint.replace(/[^a-z0-9]/gi, '-');
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setMsg(null);
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return setMsg({ kind: 'error', text: t('prof.imageType') });
+    if (file.size > MAX_IMAGE) return setMsg({ kind: 'error', text: t('prof.imageSize') });
+    setBusy(true);
+    const fd = new FormData();
+    fd.append('file', file);
+    try {
+      await api(endpoint, { method: 'POST', body: fd });
+      setMsg({ kind: 'ok', text: t('common.saved') });
+      onChange();
+    } catch (e) {
+      setMsg({ kind: 'error', text: errorText(e, t) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api(endpoint, { method: 'DELETE' });
+      onChange();
+    } catch (e) {
+      setMsg({ kind: 'error', text: errorText(e, t) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div>
+      <div className="media-field">
+        <div className={`media-preview${wide ? ' wide' : ''}`}>{url ? <img src={url} alt="" /> : <span>{t('prof.noImage')}</span>}</div>
+        <div>
+          <label htmlFor={id} style={{ display: 'block', marginBottom: 6 }}>
+            {label}
+          </label>
+          {editable && (
+            <div className="row">
+              <input
+                id={id}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={busy}
+                onChange={(e) => {
+                  void upload(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+                className="small"
+                style={{ maxWidth: 240 }}
+              />
+              {url && (
+                <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={remove}>
+                  {t('prof.removeImage')}
+                </button>
+              )}
+            </div>
+          )}
+          <p className="small muted" style={{ margin: '6px 0 0' }}>
+            {t('prof.imageHelp')}
+          </p>
+        </div>
+      </div>
+      {msg && <Message kind={msg.kind}>{msg.text}</Message>}
+    </div>
+  );
+}
 const TEXT_FIELDS: [string, MessageKey, number, string?][] = [
   ['business_name', 'prof.businessName', 120],
   ['business_name_hi', 'prof.businessNameHi', 120, 'hi'],
@@ -97,6 +181,8 @@ function ProfileForm() {
     body.default_language = p.default_language || 'en';
     body.contact_links_enabled = !!p.contact_links_enabled;
     body.show_xalveriq_credit = !!p.show_xalveriq_credit;
+    for (const k of ['site_title', 'site_description', 'map_url']) body[k] = str(k).trim();
+    body.sections = p.sections;
     body.hours = p.hours.filter((h) => h.days.trim());
     body.services = services
       .split('\n')
@@ -179,6 +265,32 @@ function ProfileForm() {
         </div>
       </fieldset>
       <fieldset className="card" disabled={!editable}>
+        <legend>{t('prof.website')}</legend>
+        <div className="grid-2">
+          <TextField id="pf-site_title" label={t('prof.siteTitle')} value={str('site_title')} onChange={set('site_title')} maxLength={80} />
+          <TextField id="pf-map_url" label={t('prof.mapUrl')} value={str('map_url')} onChange={set('map_url')} maxLength={300} type="url" />
+        </div>
+        <div className="field">
+          <label htmlFor="pf-site_description">{t('prof.siteDescription')}</label>
+          <textarea id="pf-site_description" maxLength={200} value={str('site_description')} onChange={(e) => set('site_description')(e.target.value)} />
+        </div>
+        <p style={{ fontWeight: 500, margin: '8px 0 0' }}>{t('prof.sections')}</p>
+        <div className="grid-2">
+          {SECTION_KEYS.map((k) => (
+            <label className="checkbox" key={k}>
+              <input type="checkbox" checked={p.sections?.[k] !== false} onChange={(e) => setP({ ...p, sections: { ...p.sections, [k]: e.target.checked } })} />
+              {t(`section.${k}` as MessageKey)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="card">
+        <h2 style={{ fontSize: '1rem' }}>{t('prof.images')}</h2>
+        <ImageField label={t('prof.logo')} url={(p.logo_url as string | null) ?? null} endpoint="/api/owner/media/logo" editable={editable} onChange={reload} />
+        <ImageField label={t('prof.storefront')} url={(p.storefront_url as string | null) ?? null} endpoint="/api/owner/media/storefront" editable={editable} wide onChange={reload} />
+        <p className="small muted" style={{ margin: 0 }}>{t('prof.imageConsent')}</p>
+      </div>
+      <fieldset className="card" disabled={!editable}>
         <legend>{t('prof.branding')}</legend>
         <div className="grid-2">
           <TextField id="pf-accent" label={t('prof.accent')} value={str('accent_color')} onChange={set('accent_color')} maxLength={7} />
@@ -242,6 +354,8 @@ function RecordList({ kind, fields, addLabel }: { kind: 'licences' | 'pharmacist
           initial={r}
           editable={editable}
           onSave={(v) => save(r.id, v)}
+          photoEndpoint={kind === 'pharmacists' ? `/api/owner/pharmacists/${r.id}/photo` : undefined}
+          onPhoto={reload}
           onDelete={async () => {
             if (!(await confirm(`${t('common.delete')}?`, true))) return;
             try {
@@ -274,7 +388,11 @@ function RecordForm({
   editable,
   onSave,
   onDelete,
+  photoEndpoint,
+  onPhoto,
 }: {
+  photoEndpoint?: string;
+  onPhoto?: () => void;
   fields: FieldDef[];
   initial: Record<string, unknown>;
   editable: boolean;
@@ -302,6 +420,7 @@ function RecordForm({
           <input type="checkbox" checked={!!v.is_public} onChange={(e) => setV({ ...v, is_public: e.target.checked })} />
           {t('prof.isPublic')}
         </label>
+        {photoEndpoint && <ImageField label={t('prof.photo')} url={(initial.photo_url as string | null) ?? null} endpoint={photoEndpoint} editable={editable} onChange={onPhoto ?? (() => undefined)} />}
         {editable && (
           <div className="row">
             <button className="btn btn-primary btn-small" type="submit">

@@ -1,0 +1,38 @@
+{
+  "slug": "green-cross-chemists-sample",
+  "businessName": "Green Cross Chemists (Sample)",
+  "ownerEmail": "owner@green-cross.sample.invalid",
+  "package": "standard",
+  "createdAt": "2026-12-13T06:01:28.381Z",
+  "database": ".data/clients/green-cross-chemists-sample.db",
+  "fictional": true,
+  "branding": {
+    "accent": "#0b57d0",
+    "language": "en",
+    "tagline": "A fictional second store used to prove template isolation."
+  },
+  "initialStock": {
+    "file": "second-store-inventory.csv",
+    "preview": {
+      "totalRows": 12,
+      "valid": 12,
+      "new": 12,
+      "updated": 0,
+      "unchanged": 0,
+      "invalidRows": 0,
+      "duplicateRows": 0,
+      "missingFromFile": 0
+    },
+    "confirmed": true,
+    "published": true
+  },
+  "localPreview": "npm run client:serve -- --slug green-cross-chemists-sample  →  http://127.0.0.1:8790",
+  "status": "provisioned-locally",
+  "nextSteps": [
+    "Owner signs in and changes the one-time password",
+    "Fill Business Information, Drug Licence and Pharmacist pages from documents the owner provides",
+    "Verify every disclosure checklist item with the owner; nothing is assumed approved",
+    "Import stock, review the draft, publish",
+    "Deployment only after written approval (see docs/DEPLOYMENT.md)"
+  ]
+}

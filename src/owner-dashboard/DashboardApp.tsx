@@ -3,6 +3,11 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from
 import { LanguageToggle, useI18n, type MessageKey } from '../i18n/i18n.tsx';
 import { api, errorText, setCsrf } from '../lib/api.ts';
 import { SessionCtx, useSession, type SessionState, type SessionUser } from './ui.tsx';
+import {
+  IconArchive, IconBadge, IconChart, IconChecklist, IconClose, IconExternal, IconHistory, IconHome,
+  IconList, IconLogout, IconMenu, IconPlus, IconQr, IconSettings, IconStore, IconUpload, IconUser,
+} from '../ui/icons.tsx';
+import type { ReactNode } from 'react';
 import { OverviewPage } from './Overview.tsx';
 import { InventoryPage } from './Inventory.tsx';
 
@@ -89,13 +94,16 @@ function LoginPage({ onDone }: { onDone: () => Promise<void> }) {
     }
   };
   return (
-    <main className="container section" style={{ maxWidth: 440 }}>
-      <div className="spread" style={{ marginBottom: 16 }}>
-        <Link to="/">← {t('nav.home')}</Link>
-        <LanguageToggle />
-      </div>
-      <div className="card">
+    <main className="login-wrap">
+      <div className="login-card">
+        <div className="spread" style={{ marginBottom: 20 }}>
+          <Link to="/" className="text-link small">
+            {t('nav.home')}
+          </Link>
+          <LanguageToggle />
+        </div>
         <h1>{t('login.title')}</h1>
+        <p className="muted small">{t('login.lead')}</p>
         {(loc.state as { expired?: boolean } | null)?.expired && <div className="notice">{t('err.unauthenticated')}</div>}
         {err && (
           <div className="notice notice-error" role="alert">
@@ -118,26 +126,41 @@ function LoginPage({ onDone }: { onDone: () => Promise<void> }) {
         <p className="small muted" style={{ marginTop: 16 }}>
           {t('login.demoHint')}
         </p>
-        <p className="small muted">{t('login.recovery')}</p>
+        <p className="small muted" style={{ marginBottom: 0 }}>{t('login.recovery')}</p>
       </div>
     </main>
   );
 }
 
-const MENU: [string, MessageKey][] = [
-  ['/dashboard', 'dash.overview'],
-  ['/dashboard/inventory', 'dash.inventory'],
-  ['/dashboard/inventory/new', 'dash.addMedicine'],
-  ['/dashboard/import', 'dash.import'],
-  ['/dashboard/history', 'dash.history'],
-  ['/dashboard/profile', 'dash.profile'],
-  ['/dashboard/licence', 'dash.licence'],
-  ['/dashboard/pharmacist', 'dash.pharmacist'],
-  ['/dashboard/disclosures', 'dash.disclosures'],
-  ['/dashboard/qr', 'dash.qr'],
-  ['/dashboard/reports', 'dash.reports'],
-  ['/dashboard/backup', 'dash.backup'],
-  ['/dashboard/settings', 'dash.settings'],
+const MENU: { group: MessageKey; items: [string, MessageKey, ReactNode][] }[] = [
+  {
+    group: 'dash.group.stock',
+    items: [
+      ['/dashboard', 'dash.overview', <IconHome key="i" />],
+      ['/dashboard/inventory', 'dash.inventory', <IconList key="i" />],
+      ['/dashboard/inventory/new', 'dash.addMedicine', <IconPlus key="i" />],
+      ['/dashboard/import', 'dash.import', <IconUpload key="i" />],
+      ['/dashboard/history', 'dash.history', <IconHistory key="i" />],
+    ],
+  },
+  {
+    group: 'dash.group.store',
+    items: [
+      ['/dashboard/profile', 'dash.profile', <IconStore key="i" />],
+      ['/dashboard/licence', 'dash.licence', <IconBadge key="i" />],
+      ['/dashboard/pharmacist', 'dash.pharmacist', <IconUser key="i" />],
+      ['/dashboard/disclosures', 'dash.disclosures', <IconChecklist key="i" />],
+    ],
+  },
+  {
+    group: 'dash.group.tools',
+    items: [
+      ['/dashboard/qr', 'dash.qr', <IconQr key="i" />],
+      ['/dashboard/reports', 'dash.reports', <IconChart key="i" />],
+      ['/dashboard/backup', 'dash.backup', <IconArchive key="i" />],
+      ['/dashboard/settings', 'dash.settings', <IconSettings key="i" />],
+    ],
+  },
 ];
 
 function DashboardShell() {
@@ -153,41 +176,62 @@ function DashboardShell() {
         {t('nav.skip')}
       </a>
       <header className="dash-top">
-        <div className="row">
-          <button type="button" className="btn btn-small menu-toggle-dash" aria-expanded={open} aria-controls="dash-side" onClick={() => setOpen((o) => !o)}>
-            {open ? t('nav.close') : t('nav.menu')}
+        <div className="dash-brand">
+          <button
+            type="button"
+            className="icon-btn menu-toggle-dash"
+            aria-expanded={open}
+            aria-controls="dash-side"
+            aria-label={open ? t('nav.close') : t('nav.menu')}
+            onClick={() => setOpen((o) => !o)}
+          >
+            {open ? <IconClose size={22} /> : <IconMenu size={22} />}
           </button>
-          <strong style={{ fontWeight: 500 }}>{t('dash.title')}</strong>
+          <span className="brand-mark" aria-hidden="true" style={{ width: 32, height: 32, fontSize: '0.95rem' }}>
+            X
+          </span>
+          <span className="name">{t('dash.title')}</span>
         </div>
-        <div className="row">
+        <div className="row" style={{ flexWrap: 'nowrap' }}>
           <a className="btn btn-small" href="/" target="_blank" rel="noopener">
-            {t('dash.viewSite')}
+            <IconExternal size={16} />
+            <span className="hide-sm">{t('dash.viewSite')}</span>
           </a>
           <LanguageToggle />
-          <button
-            className="btn btn-small"
-            onClick={async () => {
-              await ctx.logout();
-              nav('/login', { replace: true });
-            }}
-          >
-            {t('dash.logout')}
-          </button>
         </div>
       </header>
       <div className="dash-body">
         <nav id="dash-side" className={`dash-side${open ? ' open' : ''}`} aria-label="Dashboard">
-          <p className="small muted" style={{ padding: '0 16px' }}>
-            {t('dash.signedInAs', { name: ctx.user.displayName, role: t(`dash.role.${ctx.user.role}`) })}
-          </p>
-          <ul>
-            {MENU.map(([to, key]) => (
-              <li key={to}>
-                <NavLink to={to} end>
-                  {t(key)}
-                </NavLink>
-              </li>
-            ))}
+          <p className="who">{t('dash.signedInAs', { name: ctx.user.displayName, role: t(`dash.role.${ctx.user.role}`) })}</p>
+          {MENU.map((g) => (
+            <div key={g.group}>
+              <p className="group-label">{t(g.group)}</p>
+              <ul>
+                {g.items.map(([to, key, icon]) => (
+                  <li key={to}>
+                    <NavLink to={to} end>
+                      {icon}
+                      <span>{t(key)}</span>
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <ul style={{ marginTop: 12, borderTop: '1px solid var(--border-soft)', paddingTop: 8 }}>
+            <li>
+              <button
+                type="button"
+                className="side-link"
+                onClick={async () => {
+                  await ctx.logout();
+                  nav('/login', { replace: true });
+                }}
+              >
+                <IconLogout />
+                <span>{t('dash.logout')}</span>
+              </button>
+            </li>
           </ul>
         </nav>
         <main id="dash-main" className="dash-main" tabIndex={-1}>

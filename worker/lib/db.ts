@@ -1,6 +1,6 @@
 // Minimal database port so the same SQL runs on Cloudflare D1 (production path)
 // and on Node's built-in SQLite (local demo + tests). All SQL uses positional `?` binding.
-export type SqlValue = string | number | null;
+export type SqlValue = string | number | null | Uint8Array;
 export interface Stmt {
   sql: string;
   params?: SqlValue[];
@@ -28,7 +28,9 @@ interface D1Like {
 }
 
 export function d1Adapter(d1: D1Like): Db {
-  const prep = (sql: string, params: SqlValue[] = []) => d1.prepare(sql).bind(...params);
+  // D1 binds BLOBs from ArrayBuffer.
+  const toD1 = (v: SqlValue) => (v instanceof Uint8Array ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : v);
+  const prep = (sql: string, params: SqlValue[] = []) => d1.prepare(sql).bind(...params.map(toD1));
   return {
     async all<T>(sql: string, params?: SqlValue[]) {
       return (await prep(sql, params).all<T>()).results;

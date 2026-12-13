@@ -1,12 +1,29 @@
 # Client onboarding
 
-## 1. Provision locally
-```powershell
-npm run client:create -- --slug city-care-pharmacy --name "City Care Pharmacy" --email owner@example.com --city Pune --state Maharashtra --package standard
-```
-Options: `--slug` (3–48 chars, a–z 0–9 -, must not contain "demo"), `--name`, `--email` (required); `--city`, `--state`, `--phone`, `--package starter|standard|managed`, `--db <path>` (optional).
+## 1. Provision locally (reusable template workflow)
 
-The script validates input, creates the store, its disclosure checklist and reminder settings, and an owner account with a generated one-time password (printed once, never written to disk). It then smoke-tests the public profile and owner login, and writes non-secret metadata to `clients/<slug>/client.json`. It never deploys or registers a domain.
+Shared code lives in this repository. **Each customer gets its own database file**, its own folder under `clients/<slug>/` and its own port for previews, so branding, inventory, users, photos and private notes never share storage with the demo or another customer.
+
+| Step | What to run / do | Result |
+|---|---|---|
+| 1. Create the customer | `npm run client:create -- --slug city-care-pharmacy --name "City Care Pharmacy" --email owner@citycare.example --city Pune --state Maharashtra --package standard` | Isolated DB `.data/clients/city-care-pharmacy.db` (migrated), store, checklist, reminder settings, owner account with a one-time password printed once |
+| 2. Set branding | add `--accent "#0b57d0" --tagline "..." --language en|hi --services "Home delivery;Wheelchair access"` at creation, then the owner adds logo, storefront photo, website title/description, map link and homepage sections in **Dashboard → Business information** | Branding stored only in that customer's DB |
+| 3. Import inventory | add `--import their-export.csv --publish yes` (CSV or XLSX), or the owner uses **Upload stock** later | Goes through the same preview → draft → publish pipeline as the dashboard |
+| 4. Private preview | `npm run client:serve -- --slug city-care-pharmacy` (port from `--port`, default 8790) | Runs only that customer at `http://127.0.0.1:<port>`; the demo on 8787 is untouched |
+| 5. Deployment config | fill a copy of `clients/<slug>/deploy.env.example` **outside Git**, only after written approval | Placeholders only; `APP_MODE=preview` or `production` requires an https `PUBLIC_BASE_URL` |
+
+Files written to `clients/<slug>/`: `client.json` (non-secret metadata, relative DB path, initial-stock summary), `preview.env` (local preview settings, no secrets), `deploy.env.example` (placeholders). Database files stay in the ignored `.data/` folder.
+
+Options: `--slug` (3–48 chars, a–z 0–9 -, must not contain "demo"), `--name`, `--email` (required); `--city`, `--state`, `--phone`, `--package starter|standard|managed`, `--tagline`, `--accent #rrggbb`, `--language en|hi`, `--services "a;b"`, `--fictional yes` (sample store: demo banner, preview-only contact buttons, requires a non-deliverable email such as `@sample.invalid`), `--import <csv|xlsx>`, `--publish yes`, `--port`, `--db <path>`.
+
+The script never deploys, registers a domain or contacts external services. It smoke-tests the public profile and owner login in-process.
+
+### Worked example: second fictional pharmacy (13 Dec 2026)
+```powershell
+npm run client:create -- --slug green-cross-chemists-sample --name "Green Cross Chemists (Sample)" --email owner@green-cross.sample.invalid --city "Example City" --state Maharashtra --phone "+91 00000 11111" --tagline "A fictional second store used to prove template isolation." --accent "#0b57d0" --services "Home delivery (sample);Wheelchair access (sample)" --fictional yes --import demo-data/second-store-inventory.csv --publish yes --port 8790
+npm run client:serve -- --slug green-cross-chemists-sample
+```
+Result: 12 rows previewed, all valid, confirmed and published; public profile 200, owner login 200. Isolation checked against both running servers: each store's slug and images return 404 on the other server; searching one store's medicines on the other returns 0; the demo DB still had 127 items / 3 users afterwards, the new DB only its own 12 items / 1 user. Screenshots: `docs/testing/screenshots/second-store-home-*.png`.
 
 ## 2. Collect from the owner (documents they provide, verified by them)
 Business name (EN/HI), address, hours, phone/WhatsApp/email, services, drug licence numbers and validity **as they want them shown**, the registered pharmacist's name/registration (with consent), logo/accent colour, and a billing-software export sample.

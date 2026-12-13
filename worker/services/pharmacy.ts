@@ -1,4 +1,15 @@
 import type { Db } from '../lib/db.ts';
+import { mediaUrl } from './media.ts';
+
+/** Public homepage sections an owner can switch off. Missing keys default to enabled. */
+export const SECTION_KEYS = ['quick_access', 'medicines_preview', 'about', 'services', 'licence_pharmacist', 'contact'] as const;
+export type SectionKey = (typeof SECTION_KEYS)[number];
+export function parseSections(json: string | null | undefined): Record<SectionKey, boolean> {
+  const raw = safeJson<Record<string, unknown>>(json, {});
+  const out = {} as Record<SectionKey, boolean>;
+  for (const k of SECTION_KEYS) out[k] = raw[k] !== false;
+  return out;
+}
 
 export interface PharmacyRow {
   id: string;
@@ -51,16 +62,28 @@ export const PUBLIC_PROFILE_COLUMNS = [
   'show_xalveriq_credit',
   'accent_color',
   'default_language',
+  'site_title',
+  'site_description',
+  'map_url',
+  'sections_json',
+  'logo_media_id',
+  'storefront_media_id',
   'updated_at',
 ] as const;
 
-export function shapeProfile(row: Record<string, unknown>) {
+export function shapeProfile(row: Record<string, unknown>, slug: string) {
   const out: Record<string, unknown> = {};
   for (const k of PUBLIC_PROFILE_COLUMNS) out[k] = row[k] ?? null;
   out.hours = safeJson(row.hours_json as string, []);
   out.services = safeJson(row.services_json as string, []);
+  out.sections = parseSections(row.sections_json as string);
+  out.logo_url = mediaUrl(slug, row.logo_media_id as string | null);
+  out.storefront_url = mediaUrl(slug, row.storefront_media_id as string | null);
   delete out.hours_json;
   delete out.services_json;
+  delete out.sections_json;
+  delete out.logo_media_id;
+  delete out.storefront_media_id;
   out.is_demo = !!row.is_demo;
   out.contact_links_enabled = !!row.contact_links_enabled;
   out.show_xalveriq_credit = !!row.show_xalveriq_credit;

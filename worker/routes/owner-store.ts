@@ -6,7 +6,8 @@ import { ApiError, notFound, zodToApiError } from '../lib/http.ts';
 import { newId } from '../lib/crypto.ts';
 import { addDays, nowIso } from '../lib/time.ts';
 import { requirePermission } from '../middleware/security.ts';
-import { currentPublication, getPharmacyById, safeJson } from '../services/pharmacy.ts';
+import { currentPublication, getPharmacyById, parseSections, safeJson, SECTION_KEYS } from '../services/pharmacy.ts';
+import { mediaUrl, orphanCleanup } from '../services/media.ts';
 import { activityStmt } from '../services/activity.ts';
 import { draftDiff } from '../services/publish.ts';
 import { availabilitySql } from '../services/inventory.ts';
@@ -132,6 +133,10 @@ const profileSchema = z
     accent_color: z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Use a hex colour like #1A73E8').nullable().optional().or(z.literal('')),
     default_language: z.enum(['en', 'hi']).optional(),
     private_notes: opt(2000),
+    site_title: opt(80),
+    site_description: opt(200),
+    map_url: url.nullable().optional().or(z.literal('')),
+    sections: z.partialRecord(z.enum(SECTION_KEYS), z.boolean()).optional(),
   })
   .partial()
   .strict();
@@ -140,11 +145,16 @@ storeRoutes.get('/profile', async (c) => {
   const s = c.get('session')!;
   const row = await c.get('db').first<Record<string, unknown>>('SELECT * FROM profiles WHERE pharmacy_id = ?', [s.pharmacyId]);
   if (!row) throw notFound('Profile');
-  const { hours_json, services_json, pharmacy_id: _omit, ...rest } = row;
+  const { hours_json, services_json, sections_json, pharmacy_id: _omit, ...rest } = row;
   void _omit;
+  const { slug } = await getPharmacyById(c.get('db'), s.pharmacyId);
   return c.json({
+    slug,
     profile: {
       ...rest,
+      sections: parseSections(sections_json as string),
+      logo_url: mediaUrl(slug, rest.logo_media_id as string | null),
+      storefront_url: mediaUrl(slug, rest.storefront_media_id as string | null),
       is_demo: !!rest.is_demo,
       contact_links_enabled: !!rest.contact_links_enabled,
       show_xalveriq_credit: !!rest.show_xalveriq_credit,
@@ -171,6 +181,10 @@ storeRoutes.patch('/profile', async (c) => {
     } else if (k === 'services') {
       sets.push('services_json = ?');
       args.push(JSON.stringify(v));
+    } else if (k === 'sections') {
+      const prev = await c.get('db').first<{ sections_json: string }>('SELECT sections_json FROM profiles WHERE pharmacy_id = ?', [s.pharmacyId]);
+      sets.push('sections_json = ?');
+      args.push(JSON.stringify({ ...parseSections(prev?.sections_json), ...(v as object) }));
     } else if (typeof v === 'boolean') {
       sets.push(`${k} = ?`);
       args.push(v ? 1 : 0);
@@ -217,7 +231,14 @@ function crud(table: 'licences' | 'pharmacists', schema: z.ZodObject<z.ZodRawSha
   storeRoutes.get(`/${table}`, async (c) => {
     const s = c.get('session')!;
     const rows = await c.get('db').all(`SELECT * FROM ${table} WHERE pharmacy_id = ? ORDER BY sort_order, updated_at`, [s.pharmacyId]);
-    return c.json({ items: rows.map((r) => ({ ...r, is_public: !!(r as { is_public: number }).is_public })) });
+    const { slug } = await getPharmacyById(c.get('db'), s.pharmacyId);
+    return c.json({
+      items: rows.map((r) => ({
+        ...r,
+        is_public: !!(r as { is_public: number }).is_public,
+        ...(table === 'pharmacists' ? { photo_url: mediaUrl(slug, (r as { photo_media_id?: string | null }).photo_media_id) } : {}),
+      })),
+    });
   });
   const write = async (c: Context<AppEnv>, id: string | null) => {
     const s = requirePermission(c, 'profile_edit');
@@ -255,7 +276,7 @@ function crud(table: 'licences' | 'pharmacists', schema: z.ZodObject<z.ZodRawSha
     const s = requirePermission(c, 'profile_edit');
     const r = await c.get('db').run(`DELETE FROM ${table} WHERE id = ? AND pharmacy_id = ?`, [c.req.param('id'), s.pharmacyId]);
     if (!r.changes) throw notFound(label);
-    await c.get('db').batch([activityStmt(s.pharmacyId, s.userId, `${table}.deleted`, { id: c.req.param('id') }, nowIso(c.get('now')()))]);
+    await c.get('db').batch([orphanCleanup(s.pharmacyId), activityStmt(s.pharmacyId, s.userId, `${table}.deleted`, { id: c.req.param('id') }, nowIso(c.get('now')()))]);
     return c.json({ ok: true });
   });
 }

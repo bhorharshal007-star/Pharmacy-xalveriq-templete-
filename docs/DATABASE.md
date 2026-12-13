@@ -20,6 +20,10 @@ SQLite dialect, compatible with Cloudflare D1. Migrations live in `migrations/` 
 | `reminder_settings` | Stock-update interval (default 7 days), timezone Asia/Kolkata |
 | `activity_logs` | Audit trail (no secrets, no file contents) |
 
+| `media` | Logo / storefront / pharmacist images (BLOB, PNG/JPEG/WebP, ≤ 600 KB), scoped by `pharmacy_id` — migration 0003 |
+
+Migration `0003_template_config.sql` also adds `profiles.site_title`, `site_description`, `map_url`, `sections_json`, `logo_media_id`, `storefront_media_id` and `pharmacists.photo_media_id`. It was applied to the existing demo DB with `npm run db:migrate:local` (no reset; backup taken first).
+
 Money is stored as integer paise. Times are ISO-8601 UTC and displayed in IST. Every owner query is scoped by the session's `pharmacy_id`.
 
 Backups: `npm run db:backup` (VACUUM INTO `backups/`). Restore: `npm run db:restore -- <file>` (integrity check, then a safety copy of the current DB).

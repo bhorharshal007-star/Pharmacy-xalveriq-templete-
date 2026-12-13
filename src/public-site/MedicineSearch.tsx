@@ -4,6 +4,8 @@ import { useI18n } from '../i18n/i18n.tsx';
 import { api } from '../lib/api.ts';
 import { AVAILABILITIES, formatDateTime, rupees } from '../lib/format.ts';
 import { useStore } from './store.tsx';
+import { PageHeader } from './PageHeader.tsx';
+import { IconSearch } from '../ui/icons.tsx';
 
 interface Item {
   name: string;
@@ -22,12 +24,6 @@ interface Result {
   pageSize: number;
   forms: string[];
 }
-
-export const SearchIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
-    <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
-  </svg>
-);
 
 export function StatusChip({ value }: { value: string }) {
   const { t } = useI18n();
@@ -84,11 +80,14 @@ export function MedicinesPage() {
   const showPrices = store.showPrices;
 
   return (
-    <div className="container section">
-      <h1>{t('med.title')}</h1>
-      <p className="muted small">
+    <>
+    <PageHeader title={t('med.title')} lead={t('med.lead')}>
+      <p className="small muted updated-line">
         {store.publication ? t('med.lastUpdated', { date: formatDateTime(store.publication.publishedAt, lang), tz: t('common.ist') }) : t('med.emptyAll')}
+        {store.profile.is_demo && <span className="sample-note"> · {t('avail.sample')}</span>}
       </p>
+    </PageHeader>
+    <div className="container section page-body">
       <form
         role="search"
         onSubmit={(e) => {
@@ -99,16 +98,13 @@ export function MedicinesPage() {
         <label htmlFor={`${ids}-q`} className="visually-hidden">
           {t('med.searchLabel')}
         </label>
-        <div className="search-box">
-          <SearchIcon />
+        <div className="search-box search-lg">
+          <IconSearch size={22} />
           <input id={`${ids}-q`} type="search" value={draft} maxLength={80} placeholder={t('med.searchPlaceholder')} onChange={(e) => setDraft(e.target.value)} />
           <button className="btn btn-primary" type="submit">
             {t('med.search')}
           </button>
         </div>
-        <p className="small muted" style={{ marginTop: 6 }}>
-          {t('med.searchLabel')}
-        </p>
       </form>
       <div className="filters">
         <div className="field">
@@ -168,7 +164,7 @@ export function MedicinesPage() {
       ) : (
         data && (
           <div className="table-wrap cards-wrap" aria-busy={loading}>
-            <table className="cards-mobile">
+            <table className="cards-mobile med-table">
               <caption className="visually-hidden">{t('med.title')}</caption>
               <thead>
                 <tr>
@@ -188,14 +184,14 @@ export function MedicinesPage() {
                 {data.items.map((i, n) => (
                   <tr key={`${i.name}-${i.strength}-${i.pack}-${n}`}>
                     <td>
-                      <strong style={{ fontWeight: 500 }}>{i.name}</strong>
+                      <span className="med-name">{i.name}</span>
                       {i.composition && <span className="sub">{i.composition}</span>}
                       {i.form && <span className="sub">{i.form}</span>}
                     </td>
                     <td data-label={t('med.colStrength')}>{i.strength ?? '—'}</td>
                     <td data-label={t('med.colPack')}>{i.pack ?? '—'}</td>
                     <td data-label={t('med.colManufacturer')}>{i.manufacturer ?? '—'}</td>
-                    <td>
+                    <td className="status-cell">
                       <StatusChip value={i.availability} />
                     </td>
                     {showPrices && (
@@ -228,5 +224,6 @@ export function MedicinesPage() {
         <Link to="/contact">{t('nav.contact')}</Link>
       </p>
     </div>
+    </>
   );
 }

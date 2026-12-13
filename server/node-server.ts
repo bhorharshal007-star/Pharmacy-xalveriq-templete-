@@ -49,6 +49,7 @@ if (serveDist) {
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
       );
     if (c.req.path.startsWith('/assets/')) c.res.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    else if ((c.res.headers.get('content-type') ?? '').includes('text/html')) c.res.headers.set('Cache-Control', 'no-cache');
   });
   root.use('/*', serveStatic({ root: './dist' }));
   root.get('*', (c) => c.html(indexHtml)); // SPA fallback

@@ -55,7 +55,8 @@ Demo accounts are flagged `is_demo` and are **refused when `APP_MODE=production`
 | `npm run db:backup` | Consistent copy to `backups/` |
 | `npm run db:restore -- backups/<file>.db` | Validates, keeps a safety copy, restores (stop the server first) |
 | `npm run demo:files` | Regenerates sample CSV/XLSX files in `demo-data/` and `public/samples/` |
-| `npm run client:create -- --slug <slug> --name "<name>" --email <owner email>` | Provisions a new store locally (see `docs/CLIENT_ONBOARDING.md`) |
+| `npm run client:create -- --slug <slug> --name "<name>" --email <owner email>` | Provisions a new customer locally in its own database, with optional branding, stock import and publish (see `docs/CLIENT_ONBOARDING.md`) |
+| `npm run client:serve -- --slug <slug>` | Runs that one customer's private local preview on its own port (default 8790) |
 | `npm run lint` / `npm run typecheck` / `npm test` / `npm run test:e2e` / `npm run build` | Quality checks |
 | `npm run dev:worker` | Optional: Cloudflare Workers local runtime (`wrangler dev --local`) |
 

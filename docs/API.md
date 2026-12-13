@@ -33,9 +33,14 @@ JSON over HTTPS (HTTP on localhost in demo). Errors: `{ "error": { "code", "mess
 | GET | `/imports`; GET/POST/DELETE `/import/mappings` [import] |
 | GET | `/overview`, `/activity`, `/settings`; PATCH `/settings` (owner) |
 | GET/PATCH | `/profile` [profile_edit] |
-| CRUD | `/licences`, `/pharmacists` [profile_edit] |
+| CRUD | `/licences`, `/pharmacists` [profile_edit] (pharmacists include `photo_url`) |
+| POST/DELETE | `/media/logo`, `/media/storefront` [profile_edit] — multipart `file`, PNG/JPEG/WebP ≤ 600 KB; 413 `image_too_large`, 400 `invalid_image` |
+| POST/DELETE | `/pharmacists/:id/photo` [profile_edit] — same rules |
 | GET/PATCH | `/disclosures`, `/disclosures/:id` [profile_edit]; PUT `/reminder`; GET `/reminder.ics` |
 | GET | `/export/inventory.csv`, `/export/publications.csv`, `/export/activity.csv` [export]; `/export/import-errors/:id` [import]; `/export/backup.json` (owner only) |
+
+## Public media
+`GET /api/public/pharmacy/:slug/media/:id` — image bytes, only while referenced by that store's logo/storefront or a public pharmacist; otherwise 404. Profile responses add `site_title`, `site_description`, `map_url`, `sections` (six booleans), `logo_url`, `storefront_url`.
 
 ## Basic view
 `GET /basic?q=` — server-rendered, escaped HTML for browsers without JavaScript.

@@ -4,9 +4,24 @@
     {
       "name": "pharmacy-built",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["start"],
+      "runtimeArgs": [
+        "start"
+      ],
       "port": 8787,
       "url": "http://127.0.0.1:8787"
+    },
+    {
+      "name": "second-store-sample",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "client:serve",
+        "--",
+        "--slug",
+        "green-cross-chemists-sample"
+      ],
+      "port": 8790,
+      "url": "http://127.0.0.1:8790"
     }
   ]
 }

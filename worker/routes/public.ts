@@ -4,10 +4,12 @@ import type { AppEnv } from '../types.ts';
 import { ApiError, notFound, zodToApiError } from '../lib/http.ts';
 import { currentPublication, getPharmacyBySlug, PUBLIC_PROFILE_COLUMNS, shapeProfile, type PharmacyRow } from '../services/pharmacy.ts';
 import { asciiLower, AVAILABILITY } from '../services/inventory.ts';
+import { blobToBytes, isPubliclyReferenced, mediaUrl } from '../services/media.ts';
 
 export const publicRoutes = new Hono<AppEnv>();
 
 const slugRe = /^[a-z0-9-]{3,48}$/;
+const RESPONSE_VERSION = 'r2';
 
 /** Resolves a public store. In preview mode only signed-in members of that store may view it (noindex is not access control). */
 async function resolveStore(c: Context<AppEnv>): Promise<PharmacyRow> {
@@ -23,7 +25,8 @@ async function resolveStore(c: Context<AppEnv>): Promise<PharmacyRow> {
 }
 /** Public data may be revalidated cheaply; the ETag changes with every publication/profile change. */
 function cacheable(c: Context<AppEnv>, etag: string): boolean {
-  const tag = `W/"${etag}"`;
+  // Bump RESPONSE_VERSION whenever a public response shape changes, so old cached bodies are not reused.
+  const tag = `W/"${RESPONSE_VERSION}:${etag}"`;
   c.header('ETag', tag);
   c.header('Cache-Control', c.get('config').mode === 'preview' ? 'private, no-store' : 'public, max-age=0, must-revalidate');
   return c.req.header('if-none-match') === tag;
@@ -46,7 +49,7 @@ publicRoutes.get('/pharmacy/:slug', async (c) => {
   if (cacheable(c, `${p.id}:${profile.updated_at}:${pub?.id ?? 'none'}:${p.show_prices}`)) return c.body(null, 304);
   return c.json({
     slug: p.slug,
-    profile: shapeProfile(profile),
+    profile: shapeProfile(profile, p.slug),
     showPrices: !!p.show_prices,
     publication: pub ? { version: pub.version_no, publishedAt: pub.created_at, itemCount: pub.item_count } : null,
   });
@@ -58,6 +61,28 @@ publicRoutes.get('/pharmacy/:slug/publication', async (c) => {
   return c.json({ publication: pub ? { version: pub.version_no, publishedAt: pub.created_at, itemCount: pub.item_count } : null });
 });
 
+/** Owner-uploaded images, served only while referenced by public profile data. */
+publicRoutes.get('/pharmacy/:slug/media/:id', async (c) => {
+  const p = await resolveStore(c);
+  const id = c.req.param('id');
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) throw notFound('Image');
+  const db = c.get('db');
+  if (!(await isPubliclyReferenced(db, p.id, id))) throw notFound('Image');
+  const m = await db.first<{ mime: string; bytes: unknown }>('SELECT mime, bytes FROM media WHERE id = ? AND pharmacy_id = ?', [id, p.id]);
+  if (!m) throw notFound('Image');
+  const bytes = blobToBytes(m.bytes);
+  return new Response(bytes.slice().buffer as ArrayBuffer, {
+    headers: {
+      'Content-Type': m.mime,
+      'Content-Length': String(bytes.length),
+      'Content-Disposition': 'inline',
+      'Cache-Control': c.get('config').mode === 'preview' ? 'private, no-store' : 'public, max-age=31536000, immutable',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+});
+
 publicRoutes.get('/pharmacy/:slug/disclosures', async (c) => {
   const p = await resolveStore(c);
   const db = c.get('db');
@@ -67,11 +92,14 @@ publicRoutes.get('/pharmacy/:slug/disclosures', async (c) => {
     [p.id],
   );
   const pharmacists = await db.all(
-    `SELECT name, registration_number, registration_authority, qualification
+    `SELECT name, registration_number, registration_authority, qualification, photo_media_id
        FROM pharmacists WHERE pharmacy_id = ? AND is_public = 1 ORDER BY sort_order, name`,
     [p.id],
   );
-  return c.json({ licences, pharmacists });
+  return c.json({
+    licences,
+    pharmacists: pharmacists.map(({ photo_media_id, ...rest }) => ({ ...rest, photo_url: mediaUrl(p.slug, photo_media_id as string | null) })),
+  });
 });
 
 const invQuery = z.object({

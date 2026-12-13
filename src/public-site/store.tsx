@@ -32,7 +32,14 @@ export interface PublicProfile {
   show_xalveriq_credit: boolean;
   accent_color: string | null;
   default_language: 'en' | 'hi';
+  site_title: string | null;
+  site_description: string | null;
+  map_url: string | null;
+  sections: Record<SectionKey, boolean>;
+  logo_url: string | null;
+  storefront_url: string | null;
 }
+export type SectionKey = 'quick_access' | 'medicines_preview' | 'about' | 'services' | 'licence_pharmacist' | 'contact';
 export interface PublicStore {
   slug: string;
   profile: PublicProfile;
@@ -63,7 +70,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setError(null);
     defaultSlug()
       .then((slug) => api<PublicStore>(`/api/public/pharmacy/${slug}`))
-      .then((s) => live && setStore(s))
+      .then((s) => live && setStore(normalise(s)))
       .catch((e: { status?: number; message?: string }) => {
         if (!live) return;
         slugPromise = null;
@@ -77,6 +84,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ store, error, status, reload: () => setNonce((n) => n + 1) }}>{children}</Ctx.Provider>;
 }
 export const useStore = () => useContext(Ctx);
+
+const SECTION_DEFAULTS: Record<SectionKey, boolean> = { quick_access: true, medicines_preview: true, about: true, services: true, licence_pharmacist: true, contact: true };
+/** Fills fields added in later versions so an older API response can never break rendering. */
+function normalise(s: PublicStore): PublicStore {
+  const p = s.profile;
+  return {
+    ...s,
+    profile: {
+      ...p,
+      hours: p.hours ?? [],
+      services: p.services ?? [],
+      sections: { ...SECTION_DEFAULTS, ...(p.sections ?? {}) },
+      logo_url: p.logo_url ?? null,
+      storefront_url: p.storefront_url ?? null,
+      map_url: p.map_url ?? null,
+      site_title: p.site_title ?? null,
+      site_description: p.site_description ?? null,
+    },
+  };
+}
 
 export function addressLine(p: PublicProfile, pick: (e: string | null, h: string | null) => string): string {
   return [pick(p.address_line, p.address_line_hi), p.city, p.district, p.state, p.pincode].filter(Boolean).join(', ');
