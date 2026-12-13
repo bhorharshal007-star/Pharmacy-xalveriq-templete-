@@ -114,3 +114,14 @@ npm run build
 npm start                     # demo store: http://127.0.0.1:8787  (restart after every build)
 npm run client:serve -- --slug green-cross-chemists-sample   # second store: http://127.0.0.1:8790
 ```
+
+## Phase 4 — Xalveriq website integration (13 Dec 2026)
+
+Website repo: `OneDrive/Documents/Claude Code website` (static Vercel site, remote `bhorharshal007-star/xalveriq-website`). Projects stay separate: no pharmacy source or database copied.
+
+- Local commit `d0e1a2e` on `main` (checkpoint tag `pre-pharmacy-integration` = `1535a16`). **Not pushed, not deployed.**
+- Added: 8th industry tab "Pharmacies and medical stores" (from ₹1,999) linking to `/industries/pharmacy/`; new page with verified features, 6 genuine demo screenshots (QR screenshot excluded: it shows a local address), Starter/Standard/Managed packages, limits, FSDA research note; contact form options plus pre-selection via `?industry=pharmacy&need=demo|quote`.
+- Fonts: page links the same Google Fonts and an exact copy of the homepage CSS (`assets/pharmacy-solutions/xalveriq-shared.css`); computed fonts match (Bricolage Grotesque headings, Inter body, JetBrains Mono labels).
+- Checks run: site `npm test` 37/37; browser checks of fonts, keyboard tabs, form pre-selection, no overflow at 360/390/768/1024/1440 on both pages. ESLint has no HTML config, so it doesn't lint these files.
+- Demo: the app runs only locally, so "View demo" is a Google Meet demo request. No localhost links or demo logins are on the site.
+- Next: user approval to push (Vercel auto-deploys from GitHub). Confirm Vercel plan suits commercial use (Hobby is for non-commercial use). If `xalveriq-shared.css` drifts from `index.html`, the test fails; re-copy the `<style>` block.
