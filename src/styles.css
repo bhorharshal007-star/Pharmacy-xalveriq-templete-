@@ -2231,7 +2231,8 @@ dialog.demo-dialog .btn {
   inset: 0 auto 0 0;
   width: 40%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent);
-  animation: xq-sweep 4.5s 1.2s ease-in-out infinite;
+  transform: translateX(-120%) skewX(-18deg);
+  animation: xq-sweep 4.5s 1.2s ease-in-out infinite both;
 }
 
 /* Photo: glossy frame, slow zoom, gentle float, orbit curves */
@@ -2482,6 +2483,10 @@ dialog.demo-dialog .btn {
     opacity: 1;
     transform: none;
     transition: none;
+  }
+  .site .eyebrow::after,
+  .site .search-box::after {
+    display: none;
   }
   .site :is(.panel, .step, .trust-item, .trust-icon, .step-icon):hover {
     transform: none;
