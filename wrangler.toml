@@ -21,3 +21,26 @@ binding = "DB"
 database_name = "pharmacy_db"
 database_id = "00000000-0000-0000-0000-000000000000" # placeholder — replace only after approval
 migrations_dir = "migrations"
+
+# ---------------------------------------------------------------------------
+# PUBLIC DEMO (fictional store only). Deploy only with the owner's approval:
+#   npm run demo:export
+#   npx wrangler d1 create xalveriq_pharmacy_demo        -> paste the id below
+#   npx wrangler d1 migrations apply xalveriq_pharmacy_demo --env demo --remote
+#   npx wrangler d1 execute xalveriq_pharmacy_demo --env demo --remote --file .data/public-demo.sql
+#   npm run build && npx wrangler deploy --env demo
+# Production mode: public pages are open, every demo login is refused, cookies are secure.
+# ---------------------------------------------------------------------------
+[env.demo]
+name = "xalveriq-pharmacy-demo"
+
+[env.demo.vars]
+APP_MODE = "production"
+PUBLIC_BASE_URL = "https://xalveriq-pharmacy-demo.example.workers.dev" # replace with the real workers.dev address after first deploy
+DEFAULT_STORE_SLUG = "sharma-medical-store-demo"
+
+[[env.demo.d1_databases]]
+binding = "DB"
+database_name = "xalveriq_pharmacy_demo"
+database_id = "00000000-0000-0000-0000-000000000000" # placeholder — replace after `wrangler d1 create`
+migrations_dir = "migrations"

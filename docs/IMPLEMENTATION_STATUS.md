@@ -132,3 +132,10 @@ Website repo: `OneDrive/Documents/Claude Code website` (static Vercel site, remo
 - Checks: site `npm test` 38/38; browser checks: fonts are the site's own (Bricolage Grotesque / Inter / JetBrains Mono), switch works by keyboard, form pre-selection and WhatsApp message, gallery, no overflow at 360–1440 px.
 - Internal prospect workflow: `docs/PROSPECT_RESEARCH.md` + `prospects/TEMPLATE.csv`; real prospect files are git-ignored.
 - QR screenshot: demo store `public_url` was set to the public pharmacy page only for the capture, then restored to the local value.
+
+## Phase 6 — GitHub and public demo preparation (13 Dec 2026)
+
+- `npm run demo:export` builds `.data/public-demo.sql` (fictional store only, random unusable passwords, no sessions/logs). `wrangler.toml` has a separate `[env.demo]` (production mode). Steps: `docs/PUBLIC_DEMO.md`.
+- Checks: lint 0, typecheck 0, vitest 69/69; SQL replay 0 FK violations; production-mode server: public pages OK, demo login refused, owner API 401.
+- Blocked here: `wrangler dev --local` (Windows Smart App Control blocks workerd.exe); GitHub CLI not installed; Cloudflare not signed in.
+- Next: owner creates an empty private GitHub repo → push; owner runs `npx wrangler login` and approves the deploy.

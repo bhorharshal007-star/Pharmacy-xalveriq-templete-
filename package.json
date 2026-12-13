@@ -27,7 +27,8 @@
     "test:e2e": "playwright test",
     "build": "vite build",
     "audit:deps": "npm audit --omit=dev",
-    "client:serve": "node --disable-warning=ExperimentalWarning --import tsx scripts/client-serve.ts"
+    "client:serve": "node --disable-warning=ExperimentalWarning --import tsx scripts/client-serve.ts",
+    "demo:export": "node --disable-warning=ExperimentalWarning --import tsx scripts/public-demo-export.ts"
   },
   "dependencies": {
     "@fontsource/google-sans-flex": "^5.3.5",
