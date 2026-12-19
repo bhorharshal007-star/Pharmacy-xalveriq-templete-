@@ -10,7 +10,7 @@ interface Resp {
 }
 
 export default function SettingsPage() {
-  const { t } = useI18n();
+  const { t, pick } = useI18n();
   const { user } = useSession();
   const { data, error, loading, reload } = useLoad<Resp>('/api/owner/settings');
   const [showPrices, setShowPrices] = useState(true);
@@ -19,6 +19,18 @@ export default function SettingsPage() {
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
   const [pwMsg, setPwMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [providers, setProviders] = useState({ facebook: false, phone: false });
+  const [identity, setIdentity] = useState<{facebookLinked:boolean;phone:string|null}|null>(null);
+  const [linkPhone, setLinkPhone] = useState('');
+  const [linkPassword, setLinkPassword] = useState('');
+  const [linkOtp, setLinkOtp] = useState('');
+  const [linkPending, setLinkPending] = useState(false);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkMessage, setLinkMessage] = useState<{kind:'ok'|'error';text:string}|null>(null);
+  useEffect(() => {
+    api<{facebook:boolean;phone:boolean}>('/api/auth/options').then(setProviders).catch(()=>undefined);
+    api<{facebookLinked:boolean;phone:string|null}>('/api/auth/identity').then(setIdentity).catch(()=>undefined);
+  }, []);
   useEffect(() => {
     if (data) {
       setShowPrices(data.settings.show_prices);
@@ -65,6 +77,33 @@ export default function SettingsPage() {
               </button>
             </fieldset>
           </form>
+          {(providers.facebook || providers.phone) && <section className="card stack" aria-label={pick('Other sign-in methods','अन्य साइन इन तरीके')}>
+            <h2>{pick('Other sign-in methods','अन्य साइन इन तरीके')}</h2>
+            {linkMessage && <Message kind={linkMessage.kind}>{linkMessage.text}</Message>}
+            {new URLSearchParams(window.location.search).get('facebook') === 'linked' && <Message kind="ok">{pick('Facebook linked. You can use it to sign in.','Facebook जुड़ गया। अब उससे साइन इन कर सकते हैं।')}</Message>}
+            {new URLSearchParams(window.location.search).get('facebook') === 'error' && <Message kind="error">{pick('Facebook could not be linked. Please try again.','Facebook नहीं जुड़ सका। फिर प्रयास करें।')}</Message>}
+            {providers.facebook && <div className="stack">
+              <p className="small muted">{identity?.facebookLinked ? pick('Facebook is linked to this account.','Facebook इस खाते से जुड़ा है।') : pick('Link Facebook after signing in here to use it next time.','अगली बार उपयोग करने के लिए Facebook को यहाँ जोड़ें।')}</p>
+              {!identity?.facebookLinked && <button className="btn" type="button" onClick={async()=>{
+                setLinkMessage(null);setLinkBusy(true);
+                try{const result=await api<{url:string}>('/api/auth/facebook/link',{method:'POST'});window.location.assign(result.url)}
+                catch(error){setLinkMessage({kind:'error',text:errorText(error,t)});setLinkBusy(false)}
+              }} disabled={linkBusy}>{pick('Link Facebook','Facebook जोड़ें')}</button>}
+            </div>}
+            {providers.phone && <div className="stack">
+              <p className="small muted">{identity?.phone ? `${pick('Linked mobile:','जुड़ा मोबाइल:')} ${identity.phone}` : pick('Verify your mobile number to enable OTP sign-in.','OTP साइन इन के लिए अपना मोबाइल नंबर सत्यापित करें।')}</p>
+              {linkPending ? <form className="stack" onSubmit={async event=>{
+                event.preventDefault();setLinkBusy(true);setLinkMessage(null);
+                try{await api('/api/auth/phone/verify',{method:'POST',json:{code:linkOtp.trim()}});setLinkPending(false);setLinkOtp('');setLinkPassword('');setLinkMessage({kind:'ok',text:pick('Mobile number verified and linked.','मोबाइल नंबर सत्यापित होकर जुड़ गया।')});setIdentity(await api('/api/auth/identity'))}
+                catch(error){setLinkMessage({kind:'error',text:errorText(error,t)})}finally{setLinkBusy(false)}
+              }}><div className="field"><label htmlFor="link-otp">{pick('SMS verification code','एसएमएस सत्यापन कोड')}</label><input id="link-otp" type="text" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{4,10}" value={linkOtp} onChange={event=>setLinkOtp(event.target.value)} /></div><button className="btn btn-primary" type="submit" disabled={linkBusy}>{pick('Verify mobile number','मोबाइल नंबर सत्यापित करें')}</button></form>
+              : <form className="stack" onSubmit={async event=>{
+                event.preventDefault();setLinkBusy(true);setLinkMessage(null);
+                try{await api('/api/auth/phone/link/start',{method:'POST',json:{phone:'+91'+linkPhone.replace(/\D/g,''),password:linkPassword}});setLinkPending(true);setLinkMessage({kind:'ok',text:pick('A verification code was sent to your phone.','आपके फोन पर सत्यापन कोड भेजा गया।')})}
+                catch(error){setLinkMessage({kind:'error',text:errorText(error,t)})}finally{setLinkBusy(false)}
+              }}><div className="field"><label htmlFor="link-mobile">{pick('Indian mobile number','भारतीय मोबाइल नंबर')}</label><div className="login-phone-row"><span className="login-country-prefix">+91</span><input id="link-mobile" type="tel" inputMode="numeric" autoComplete="tel-national" required pattern="[0-9]{10}" value={linkPhone} onChange={event=>setLinkPhone(event.target.value)} /></div></div><div className="field"><label htmlFor="link-password">{pick('Current password','मौजूदा पासवर्ड')}</label><input id="link-password" type="password" autoComplete="current-password" required value={linkPassword} onChange={event=>setLinkPassword(event.target.value)} /></div><button className="btn" type="submit" disabled={linkBusy}>{pick('Send verification code','सत्यापन कोड भेजें')}</button></form>}
+            </div>}
+          </section>}
           <form
             className="card"
             onSubmit={async (e) => {

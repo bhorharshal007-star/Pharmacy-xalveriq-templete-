@@ -7,7 +7,7 @@ import { api, errorText, setCsrf } from '../lib/api.ts';
 import { SessionCtx, useSession, type SessionState, type SessionUser } from './ui.tsx';
 import {
   IconArchive, IconBadge, IconChart, IconChecklist, IconClose, IconExternal, IconHistory, IconHome,
-  IconList, IconLogout, IconMenu, IconPlus, IconQr, IconSettings, IconStore, IconUpload, IconUser,
+  IconList, IconLogout, IconMenu, IconPhone, IconPlus, IconQr, IconSettings, IconStore, IconUpload, IconUser,
 } from '../ui/icons.tsx';
 import type { ReactNode } from 'react';
 import { OverviewPage } from './Overview.tsx';
@@ -83,7 +83,7 @@ function LoginPage({ onDone }: { onDone: () => Promise<void> }) {
   const { t, pick } = useI18n();
   const loc = useLocation();
   const nav = useNavigate();
-  const [google, setGoogle] = useState(false);
+  const [providers, setProviders] = useState({ google: false, facebook: false, phone: false });
   const [previewGoogle, setPreviewGoogle] = useState(false);
   const [store, setStore] = useState<PublicProfile | null>(null);
   const [email, setEmail] = useState(() => localStorage.getItem('xps:remember-email') ?? '');
@@ -92,12 +92,20 @@ function LoginPage({ onDone }: { onDone: () => Promise<void> }) {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [phoneMode, setPhoneMode] = useState(false);
+  const [phoneCountry, setPhoneCountry] = useState('+91');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [resendSeconds, setResendSeconds] = useState(0);
   const googleResult = new URLSearchParams(loc.search).get('google');
+  const facebookResult = new URLSearchParams(loc.search).get('facebook');
   const adminWorkspace = new URLSearchParams(loc.search).get('workspace') === 'admin';
 
   useEffect(() => {
     document.title = t('login.title');
-    api<{google:boolean}>('/api/auth/options').then(options => setGoogle(options.google)).catch(() => setGoogle(false));
+    api<{google:boolean;facebook:boolean;phone:boolean}>('/api/auth/options')
+      .then(options => setProviders(options)).catch(() => setProviders({ google:false, facebook:false, phone:false }));
     api<{defaultStoreSlug:string;mode:string}>('/api/public/config')
       .then(config => {
         setPreviewGoogle(config.mode !== 'production' && new URLSearchParams(loc.search).get('preview') === 'providers');
@@ -106,6 +114,40 @@ function LoginPage({ onDone }: { onDone: () => Promise<void> }) {
       .then(result => setStore(result.profile))
       .catch(() => undefined);
   }, [t, loc.search]);
+
+  useEffect(() => {
+    if (resendSeconds <= 0) return;
+    const timer = window.setTimeout(() => setResendSeconds(value => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendSeconds]);
+
+  const startPhone = async (event: FormEvent) => {
+    event.preventDefault(); setBusy(true); setErr(null);
+    try {
+      const digits = phoneNumber.replace(/\D/g, '');
+      if (phoneCountry === '+91' && digits.length !== 10) throw new Error('Enter a 10-digit Indian mobile number');
+      const result = await api<{resendAfter:number}>('/api/auth/phone/start', {method:'POST',json:{phone:phoneCountry + digits}});
+      setOtpSent(true); setResendSeconds(result.resendAfter); setOtp('');
+    } catch (error) {
+      setErr(error instanceof Error && !(error instanceof TypeError) && error.message === 'Enter a 10-digit Indian mobile number'
+        ? error.message : errorText(error,t));
+    } finally { setBusy(false); }
+  };
+
+  const verifyPhone = async (event: FormEvent) => {
+    event.preventDefault(); setBusy(true); setErr(null);
+    try {
+      await api('/api/auth/phone/verify', {method:'POST',json:{code:otp.trim()}});
+      await onDone();
+      const signedIn = await api<SessionResponse>('/api/auth/session');
+      nav(signedIn.user?.role === 'admin' ? '/admin' : '/dashboard', {replace:true});
+    } catch (error) { setErr(errorText(error,t)); setBusy(false); }
+  };
+
+  const changePhone = async () => {
+    await api('/api/auth/phone/cancel', {method:'POST'}).catch(() => undefined);
+    setOtpSent(false); setOtp(''); setResendSeconds(0); setErr(null);
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -140,10 +182,21 @@ function LoginPage({ onDone }: { onDone: () => Promise<void> }) {
           {(loc.state as { expired?: boolean } | null)?.expired && <div className="notice" role="status">{t('err.unauthenticated')}</div>}
           {err && <div className="notice notice-error" role="alert">{err}</div>}
           {googleResult && <div className="notice notice-error" role="alert">{pick('Google sign-in could not finish. Try your email or contact support.','Google साइन इन पूरा नहीं हुआ। ईमेल से प्रयास करें या सहायता लें।')}</div>}
-          {google && <a className="google-entry" href="/api/auth/google"><img src={googleMark} alt="" />{pick('Continue with Google','Google से जारी रखें')}</a>}
-          {!google && previewGoogle && <><p className="login-preview-label">{pick('Local design preview · Google sign-in is unavailable','स्थानीय डिज़ाइन पूर्वावलोकन · Google साइन इन उपलब्ध नहीं है')}</p><button className="google-entry" type="button" disabled><img src={googleMark} alt="" />{pick('Continue with Google','Google से जारी रखें')}</button></>}
-          {(google || previewGoogle) && <div className="access-divider">{pick('or sign in with email','या ईमेल से साइन इन करें')}</div>}
-          <form onSubmit={submit} aria-busy={busy}>
+          {facebookResult && <div className="notice notice-error" role="alert">{pick('Facebook sign-in could not finish. Sign in with email and link Facebook in Settings.','Facebook साइन इन पूरा नहीं हुआ। ईमेल से साइन इन करें और सेटिंग में Facebook जोड़ें।')}</div>}
+          {providers.google && <a className="google-entry" href="/api/auth/google"><img src={googleMark} alt="" />{pick('Continue with Google','Google से जारी रखें')}</a>}
+          {!providers.google && previewGoogle && <><p className="login-preview-label">{pick('Local design preview · Google sign-in is unavailable','स्थानीय डिज़ाइन पूर्वावलोकन · Google साइन इन उपलब्ध नहीं है')}</p><button className="google-entry" type="button" disabled><img src={googleMark} alt="" />{pick('Continue with Google','Google से जारी रखें')}</button></>}
+          {providers.facebook && <a className="google-entry facebook-entry" href="/api/auth/facebook">{pick('Continue with Facebook','Facebook से जारी रखें')}</a>}
+          {providers.phone && <button className="google-entry phone-entry" type="button" onClick={() => {setPhoneMode(value=>!value);setErr(null)}}><IconPhone size={20} />{phoneMode ? pick('Use email instead','ईमेल से साइन इन करें') : pick('Continue with mobile number','मोबाइल नंबर से जारी रखें')}</button>}
+          {(providers.google || providers.facebook || providers.phone || previewGoogle) && <div className="access-divider">{phoneMode ? pick('Mobile sign-in','मोबाइल साइन इन') : pick('or sign in with email','या ईमेल से साइन इन करें')}</div>}
+          {phoneMode && providers.phone ? otpSent ? <form onSubmit={verifyPhone} aria-busy={busy}>
+            <p className="small muted">{pick('Enter the code sent to','भेजा गया कोड दर्ज करें')} {phoneCountry} {phoneNumber}</p>
+            <div className="field"><label htmlFor="otp">{pick('Verification code','सत्यापन कोड')}</label><input id="otp" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{4,10}" required value={otp} onChange={event=>setOtp(event.target.value)} /></div>
+            <button className="btn btn-primary login-submit" type="submit" disabled={busy}>{busy ? pick('Verifying…','सत्यापन…') : pick('Verify and sign in','सत्यापित करें और साइन इन करें')}</button>
+            <div className="login-otp-actions"><button type="button" disabled={busy || resendSeconds>0} onClick={async()=>{setErr(null);setBusy(true);try{const result=await api<{resendAfter:number}>('/api/auth/phone/resend',{method:'POST'});setResendSeconds(result.resendAfter)}catch(error){setErr(errorText(error,t))}finally{setBusy(false)}}}>{resendSeconds>0 ? `${pick('Resend in','फिर भेजें')} ${resendSeconds}s` : pick('Resend code','कोड फिर भेजें')}</button><button type="button" onClick={changePhone}>{pick('Change number','नंबर बदलें')}</button></div>
+          </form> : <form onSubmit={startPhone} aria-busy={busy}>
+            <div className="field"><label htmlFor="phone-number">{pick('Mobile number','मोबाइल नंबर')}</label><div className="login-phone-row"><select aria-label={pick('Country code','देश कोड')} value={phoneCountry} onChange={event=>setPhoneCountry(event.target.value)}><option value="+91">+91</option><option value="+1">+1</option><option value="+44">+44</option><option value="+61">+61</option></select><input id="phone-number" type="tel" inputMode="tel" autoComplete="tel-national" required value={phoneNumber} onChange={event=>setPhoneNumber(event.target.value)} /></div></div>
+            <button className="btn btn-primary login-submit" type="submit" disabled={busy}>{busy ? pick('Sending…','भेज रहे हैं…') : pick('Send OTP','ओटीपी भेजें')}</button>
+          </form> : <form onSubmit={submit} aria-busy={busy}>
             <div className="field">
               <label htmlFor="email">{t('login.email')}</label>
               <input id="email" type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} />
@@ -157,7 +210,7 @@ function LoginPage({ onDone }: { onDone: () => Promise<void> }) {
             </div>
             <label className="login-remember"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />{pick('Remember me','मुझे याद रखें')}</label>
             <button className="btn btn-primary login-submit" type="submit" disabled={busy}>{busy ? t('login.signingIn') : t('login.submit')}</button>
-          </form>
+          </form>}
           <Link className="login-workspace-link" to={adminWorkspace ? '/login' : '/login?workspace=admin'}>{adminWorkspace ? pick('Pharmacy owner sign in','फ़ार्मेसी मालिक साइन इन') : pick('Xalveriq administrator sign in','Xalveriq व्यवस्थापक साइन इन')}</Link>
         </div>
         <div className="login-footer"><Link to="/privacy">{t('nav.privacy')}</Link><a href="https://xalveriq.vercel.app/#contact">{pick('Support','सहायता')}</a><span>Powered by Xalveriq</span></div>

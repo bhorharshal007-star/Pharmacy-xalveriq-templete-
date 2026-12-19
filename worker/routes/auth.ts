@@ -1,5 +1,7 @@
 import { issueSession } from '../services/issue-session.ts';
 import { googleRoutes } from './google.ts';
+import { facebookRoutes } from './facebook.ts';
+import { phoneRoutes } from './phone.ts';
 import { Hono } from 'hono';
 import { deleteCookie } from 'hono/cookie';
 import { z } from 'zod';
@@ -26,6 +28,8 @@ export const MAX_LOGIN_ATTEMPTS_PER_IP = 30;
 
 export const authRoutes = new Hono<AppEnv>();
 authRoutes.route('/', googleRoutes);
+authRoutes.route('/', facebookRoutes);
+authRoutes.route('/', phoneRoutes);
 
 authRoutes.post('/login', async (c) => {
   checkOrigin(c);
@@ -80,6 +84,13 @@ authRoutes.get('/session', async (c) => {
     csrfToken: s.csrfToken,
     expiresAt: s.expiresAt,
   });
+});
+
+authRoutes.get('/identity', requireSession, async c => {
+  const row = await c.get('db').first<{ facebook_id: string | null; phone_e164: string | null }>(
+    'SELECT facebook_id,phone_e164 FROM users WHERE id=?', [c.get('session')!.userId]);
+  return c.json({ facebookLinked: !!row?.facebook_id,
+    phone: row?.phone_e164 ? `${row.phone_e164.slice(0, -4).replace(/\d/g, '•')}${row.phone_e164.slice(-4)}` : null });
 });
 
 authRoutes.get('/stores', requireSession, async c => {

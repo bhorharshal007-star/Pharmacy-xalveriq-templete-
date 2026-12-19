@@ -5,7 +5,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('requires configured Google credentials', async () => {
   const t = await setup();
-  expect(await (await t.req('/api/auth/options')).json()).toEqual({google:false});
+  expect(await (await t.req('/api/auth/options')).json()).toEqual({google:false,facebook:false,phone:false});
   expect((await t.req('/api/auth/google')).headers.get('location')).toBe('/login?google=unavailable');
 });
 

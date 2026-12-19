@@ -197,6 +197,16 @@ test('owner saves and publishes a medicine in one action', async ({page}) => {
   await expect(page.locator('tbody')).toContainText('Fictional test ingredient');
 });
 
+test('unconfigured social and SMS methods stay hidden on the customer login', async ({page}) => {
+  await page.goto('/login');
+  await expect(page.getByRole('heading',{name:'Welcome back.'})).toBeVisible();
+  await expect(page.getByText('Continue with Google')).toHaveCount(0);
+  await expect(page.getByText('Continue with Facebook')).toHaveCount(0);
+  await expect(page.getByText('Continue with mobile number')).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth',390);
+});
+
 test('administrator signs in, sees only assigned stores and publishes to one store', async ({page}) => {
   await page.goto('/login?workspace=admin');
   await expect(page.getByText('Xalveriq administration')).toBeVisible();

@@ -17,7 +17,11 @@ function settings(c: Context<AppEnv>) {
     redirect_uri: new URL(callbackPath, origin).href };
 }
 
-googleRoutes.get('/options', c => c.json({ google: !!settings(c) }));
+googleRoutes.get('/options', c => c.json({
+  google: !!settings(c),
+  facebook: !!(c.env.FACEBOOK_APP_ID && c.env.FACEBOOK_APP_SECRET),
+  phone: !!(c.env.TWILIO_ACCOUNT_SID && c.env.TWILIO_AUTH_TOKEN && c.env.TWILIO_VERIFY_SERVICE_SID),
+}));
 
 googleRoutes.get('/google', async c => {
   const config = settings(c);

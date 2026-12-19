@@ -8,6 +8,11 @@ export interface Bindings {
   db?: Db;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  FACEBOOK_APP_ID?: string;
+  FACEBOOK_APP_SECRET?: string;
+  TWILIO_ACCOUNT_SID?: string;
+  TWILIO_AUTH_TOKEN?: string;
+  TWILIO_VERIFY_SERVICE_SID?: string;
   APP_MODE?: string;
   PUBLIC_BASE_URL?: string;
   DEFAULT_STORE_SLUG?: string;

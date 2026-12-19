@@ -1,7 +1,7 @@
 # Xalveriq Pharmacy Discovery — local handover
 
 Source: `C:\Users\bhorh\Downloads\Xalveriq-Pharmacy-Solutions`.
-This guide describes the current code. No GitHub push, Cloudflare deployment, purchase, or production data change was made for this work.
+This guide describes the current code. Source was pushed to Harshal's GitHub repository. The fictional public preview was updated on Vercel; its database remains read-only. No production database or owner account was created.
 
 ## Local run
 
@@ -48,16 +48,16 @@ Email/password works locally with PBKDF2 hashes, opaque HTTP-only cookies, CSRF 
 
 Google OAuth is implemented but inactive until a Web application OAuth client is configured. Register `http://127.0.0.1:8787/api/auth/google/callback` locally; use `https://<owner-domain>/api/auth/google/callback` for a hosted site. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in local `.env` or Worker secrets. The Google account must match an existing enabled member; signing in does not create owner access. `/login?preview=providers` shows a **disabled**, clearly labelled Google design preview in local demo mode.
 
-Facebook OAuth and mobile OTP are **not implemented or enabled**. Before activation, choose approved providers, register callback origins, keep secrets server-side, verify signed identity or OTP server-side, enforce existing membership, add rate limits and expiry, and test failures. Until then the login page omits those methods.
+Facebook OAuth and SMS OTP code paths are implemented but inactive without provider credentials. For Facebook, create a Meta app, register `https://<owner-domain>/api/auth/facebook/callback`, then set `FACEBOOK_APP_ID` and `FACEBOOK_APP_SECRET` server-side. An existing member signs in with email first and links their Facebook identity in Settings; Facebook email alone never grants access. For SMS, create a Twilio Verify service and set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_VERIFY_SERVICE_SID` server-side. The member signs in with email, re-enters their password and verifies their mobile number in Settings before OTP login works. OTP flows expire after 10 minutes, limit attempts and resends, and only send to linked accounts at login. India SMS delivery may require sender and template registration. Test provider callbacks and delivery on the actual domain before enabling them. The login page omits unconfigured methods.
 
 ## Production path
 
 The intended hosting stack is Cloudflare Workers with D1 and the `migrations/` directory. `wrangler.toml` still contains a placeholder database ID; no D1 instance is connected. After approval and a verified backup: create the D1 database, replace the ID, apply migrations with `npx wrangler d1 migrations apply pharmacy_db --remote`, set `APP_MODE=production`, `PUBLIC_BASE_URL=https://<domain>`, `DEFAULT_STORE_SLUG=<slug>`, and secrets, provision real records, build, then deploy. Test authentication, publication, rollback, and isolation on the hosted origin before using a real counter QR. Do not import the fictional demo accounts into production.
 
-The existing Git remote is `https://github.com/bhorharshal007-star/Pharmacy-xalveriq-templete-.git`. Local changes remain unpushed. A production deployment connection can be set up only after review of this work and confirmation of hosting. A custom domain should point to the approved Worker or Node host, have HTTPS enabled, and match `PUBLIC_BASE_URL` and Google OAuth redirect settings.
+The existing Git remote is `https://github.com/bhorharshal007-star/Pharmacy-xalveriq-templete-.git`. Source was pushed to its `main` branch. A writable production deployment still needs a persistent database: the current Vercel function bundles a read-only fictional snapshot, and neither Vercel project has database environment variables or an installed storage integration. A custom domain should point to the approved backend, have HTTPS enabled, and match `PUBLIC_BASE_URL` and OAuth redirect settings.
 
 For SQLite backup and restore, stop writes, run `npm run db:backup`, inspect the generated file under `backups/`, and use `npm run db:restore -- backups/<file>.db` on the intended **stopped** local instance. Test a restore in an isolated directory first. D1 needs its own managed backup/export plan before commercial use.
 
 ## Verified scope and remaining dependencies
 
-Locally: shared database, owner/staff/admin role checks, inventory draft and publication, search, prices where configured, profile settings, CSV/XLSX import, activity details, backup commands, English/Hindi UI, and Google OAuth code path are present. The public Vercel fictional demo is a read-only export and does not receive local dashboard edits. Production D1, Facebook, OTP, self-service recovery, messaging, commercial billing/subscriptions, real-pharmacy data, and a security review still require external setup and verification. A branch currently uses its own pharmacy ID and publication scope.
+Locally: shared database, owner/staff/admin role checks, inventory draft and publication, search, prices where configured, profile settings, CSV/XLSX import, activity details, backup commands, English/Hindi UI, and configurable Google, Facebook and Twilio Verify code paths are present. The public Vercel fictional demo is a read-only export and does not receive local dashboard edits. Production database provisioning, provider credentials and approvals, self-service recovery, messaging, commercial billing/subscriptions, real-pharmacy data, and a security review still require external setup and verification. A branch currently uses its own pharmacy ID and publication scope.

@@ -47,6 +47,8 @@ Demo accounts are flagged `is_demo` and are **refused when `APP_MODE=production`
 
 An existing fictional demo database can receive the administrator account without a reset using `npm run demo:admin`. Sign in at `/login?workspace=admin` to open `/admin`; the command refuses non-demo pharmacies.
 
+Google, Facebook and SMS OTP are shown on the login page only when their real provider credentials are configured. Google uses `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; register `/api/auth/google/callback` on the exact hosted origin. Facebook uses `FACEBOOK_APP_ID` and `FACEBOOK_APP_SECRET`; register `/api/auth/facebook/callback`. Sign in with email first, then link Facebook in Settings. SMS uses Twilio Verify (`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`); sign in with email, then verify and link the account's mobile number in Settings. No provider creates a pharmacy membership. Keep every secret in server environment variables, never in the repository or frontend bundle.
+
 ## Scripts
 
 | Command | What it does |

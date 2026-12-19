@@ -75,5 +75,8 @@ for (const t of tables) {
 writeFileSync(OUT, lines.join('\n') + '\n');
 const items = (raw.prepare('SELECT COUNT(*) n FROM published_inventory_items').get() as { n: number }).n;
 const stores = (raw.prepare('SELECT slug FROM pharmacies').all() as { slug: string }[]).map((s) => s.slug);
+// Vercel bundles this SQLite file on a read-only filesystem. WAL mode would try
+// to create a shared-memory sidecar when the first public query runs.
+raw.exec('PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;');
 raw.close();
 console.log(`[demo:export] ${OUT}: ${rows} rows · stores: ${stores.join(', ')} · published items: ${items}`);
