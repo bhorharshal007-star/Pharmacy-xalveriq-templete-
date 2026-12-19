@@ -10,7 +10,7 @@ import { StatusChip } from './MedicineSearch.tsx';
 import { addressLine, useStore, type PublicProfile } from './store.tsx';
 import { PageHeader } from './PageHeader.tsx';
 import { Reveal, useTypedText } from './motion.tsx';
-import heroPharmacist from '../assets/hero-pharmacist.webp';
+import { StorePhotos } from './StorePhotos.tsx';
 
 interface Licence {
   licence_number: string;
@@ -93,6 +93,8 @@ function PublishedLine({ className = 'small muted' }: { className?: string }) {
   return (
     <p className={className}>
       {store.publication ? `${t('home.lastPublished')}: ${formatDateTime(store.publication.publishedAt, lang)} (${t('common.ist')})` : t('home.notPublished')}
+      {store.reviewedAt && <span className="sub">{t('med.checked')} · {formatDateTime(store.reviewedAt, lang)}</span>}
+      {store.reviewDue && Date.parse(store.reviewDue) < Date.now() && <strong className="late">{t('med.stale')}</strong>}
     </p>
   );
 }
@@ -104,7 +106,11 @@ interface PreviewItem {
   composition: string | null;
   strength: string | null;
   pack: string | null;
+  manufacturer: string | null;
+  form: string | null;
+  disclosure?: {ptr:number;ptc:number;basis:string;effective:string};
   availability: string;
+  selling_paise: number | null;
   mrp_paise: number | null;
 }
 
@@ -145,12 +151,14 @@ function MedicinePreview() {
               <thead>
                 <tr>
                   <th scope="col">{t('med.colName')}</th>
+                  <th scope="col">{t('med.colManufacturer')}</th>
                   <th scope="col">{t('med.colStrength')}</th>
                   <th scope="col">{t('med.colPack')}</th>
                   <th scope="col">{t('med.colStatus')}</th>
+                  {store.counter && <th scope="col">PTR / PTC (₹)</th>}
                   {showPrices && (
                     <th scope="col" className="num">
-                      {t('med.colMrp')}
+                      {t('med.prices')}
                     </th>
                   )}
                 </tr>
@@ -160,16 +168,23 @@ function MedicinePreview() {
                   <tr key={`${i.name}-${i.strength}-${n}`}>
                     <td>
                       <span className="med-name">{i.name}</span>
-                      {i.composition && <span className="sub">{i.composition}</span>}
+                      <span className="sub composition"><b>{t('med.ingredient')}</b> {i.composition || '—'}</span>
+                      {i.form && <span className="sub">{i.form}</span>}
                     </td>
+                    <td data-label={t('med.colManufacturer')}>{i.manufacturer ?? '—'}</td>
                     <td data-label={t('med.colStrength')}>{i.strength ?? '—'}</td>
                     <td data-label={t('med.colPack')}>{i.pack ?? '—'}</td>
                     <td className="status-cell">
                       <StatusChip value={i.availability} />
                     </td>
+                    {store.counter && <td className="price-basis" data-label="PTR / PTC (₹)">
+                      {i.disclosure ? <>{rupees(i.disclosure.ptr)} / {rupees(i.disclosure.ptc)}
+                        <span className="sub">Per {i.disclosure.basis} · {i.disclosure.effective}</span></> : '—'}
+                    </td>}
                     {showPrices && (
-                      <td className="num" data-label={t('med.colMrp')}>
-                        {rupees(i.mrp_paise)}
+                      <td className="num" data-label={t('med.prices')}>
+                        <span className="pack-price">{t('med.colMrp')} <b>{rupees(i.mrp_paise)}</b></span>
+                        <span className="pack-price">{t('med.sale')} <b>{rupees(i.disclosure?.basis === 'pack' ? i.disclosure.ptc : i.selling_paise)}</b></span>
                       </td>
                     )}
                   </tr>
@@ -271,7 +286,7 @@ function HeroSearch() {
         nav(q.trim() ? `/medicines?q=${encodeURIComponent(q.trim())}` : '/medicines');
       }}
     >
-      <label htmlFor="home-q" className="visually-hidden">
+      <label htmlFor="home-q" className="query-label">
         {t('med.searchLabel')}
       </label>
       <div className="search-box search-lg">
@@ -347,9 +362,11 @@ export function HomePage() {
   const name = pick(p.business_name, p.business_name_hi);
   const about = pick(p.about, p.about_hi);
   // A store's own photo wins; the illustrative photo is only used on the fictional demo store.
-  const heroImg = p.storefront_url ?? (p.is_demo ? heroPharmacist : null);
+  const heroImg = p.storefront_url;
+  const isUp = /^(uttar pradesh|उत्तर प्रदेश|up)$/i.test(p.state?.trim() ?? '');
   return (
     <>
+      {isUp && <aside className="guidance-strip"><div className="container"><strong>UP FSDA</strong><span>{pick('Weekly stock and pharmacy disclosures','साप्ताहिक स्टॉक और फ़ार्मेसी विवरण')}</span><a href="#store-guidance">{pick('Read guidance','निर्देश पढ़ें')} ↓</a></div></aside>}
       <section className="hero">
         <div className="container hero-grid">
           <div className="hero-main">
@@ -361,7 +378,9 @@ export function HomePage() {
               {t('home.headingA')} <span className="accent-text">{t('home.headingB')}</span>
             </h1>
             <p className="lead">{t('home.lead')}</p>
+            {store.counter && <p className="counter">{store.counter}</p>}
             <HeroSearch />
+            <PublishedLine className="small muted hero-updated" />
             <div className="hero-actions">
               <ContactAction kind="whatsapp" p={p} />
               <ContactAction kind="directions" p={p} />
@@ -370,7 +389,6 @@ export function HomePage() {
                 {t('home.browse')}
               </Link>
             </div>
-            <PublishedLine className="small muted hero-updated" />
           </div>
           <aside className="hero-side" aria-label={t('home.storeInfo')}>
             {heroImg && (
@@ -381,6 +399,7 @@ export function HomePage() {
                 </span>
               </div>
             )}
+            {!heroImg && p.is_demo && <StorePhotos />}
             {heroImg && (
               <figure className="hero-photo">
                 <img src={heroImg} alt={p.storefront_url ? t('home.storefrontAlt', { name }) : t('home.heroPhotoAlt')} width={440} height={400} loading="eager" />
@@ -414,6 +433,15 @@ export function HomePage() {
         {s.licence_pharmacist && <TrustStrip p={p} d={d} />}
       </section>
 
+      {isUp && <section className="store-guide container section" id="store-guidance">
+        <div><h2>{pick('UP FSDA pharmacy guidance','यूपी एफएसडीए के फ़ार्मेसी निर्देश')}</h2>
+        <p>{pick('The UP government’s 24 November 2026 release describes the FSDA order of 1 October 2026.', '24 नवंबर 2026 की सरकारी विज्ञप्ति में 1 अक्टूबर 2026 के एफएसडीए आदेश का विवरण है।')}</p>
+        <a href="https://information.up.gov.in/admin/UploadDocument/OtherPress/compressed_3c9436ef-2fba-4503-9d72-81340ec9eba5.pdf#page=2" target="_blank" rel="noopener">{pick('Read the government release','सरकारी विज्ञप्ति पढ़ें')} ↗</a></div>
+        <div><h3>{pick('At the counter','काउंटर पर')}</h3>
+        <p>{pick('Scan the counter QR to open the catalogue. Check the publication date for the weekly stock list. Licence details and the registered pharmacist’s information are available on the store profile.', 'काउंटर का QR स्कैन करके सूची खोलें। साप्ताहिक स्टॉक की प्रकाशन तारीख देखें। प्रोफ़ाइल पर लाइसेंस और पंजीकृत फ़ार्मासिस्ट का विवरण उपलब्ध है।')}</p>
+        <Link to="/licence">{pick('View licence and pharmacist','लाइसेंस और फ़ार्मासिस्ट देखें')} →</Link>
+        <h3>{pick('Hospital counters','अस्पताल काउंटर')}</h3><p>{pick('The release covers purchase and consumer price disclosures at hospital pharmacies serving inpatients with limited buying options. The hospital sample shows approved PTR and PTC with their price basis and effective date.', 'विज्ञप्ति में सीमित खरीद विकल्प वाले भर्ती मरीजों की अस्पताल फ़ार्मेसियों के खरीद और उपभोक्ता मूल्य का उल्लेख है। अस्पताल के नमूने में PTR और PTC का आधार और लागू तारीख देखें।')}</p></div>
+      </section>}
       <HowItWorks />
       {/* The trust strip already covers licence, pharmacist, location and hours. */}
       {s.quick_access && !s.licence_pharmacist && <QuickAccess p={p} />}

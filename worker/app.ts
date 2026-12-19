@@ -9,6 +9,8 @@ import { inventoryRoutes } from './routes/owner-inventory.ts';
 import { storeRoutes } from './routes/owner-store.ts';
 import { basicRoutes } from './routes/basic.ts';
 import { mediaRoutes } from './routes/owner-media.ts';
+import { staffRoutes } from './routes/owner-staff.ts';
+import { adminRoutes } from './routes/admin.ts';
 import { MEDIA_MAX_BYTES } from './services/media.ts';
 import { IMPORT_LIMITS } from './services/import-parse.ts';
 
@@ -30,9 +32,12 @@ export function createApp() {
   app.route('/api/auth', authRoutes);
   app.route('/api/public', publicRoutes);
   app.use('/api/owner/*', requireSession);
+  app.use('/api/admin/*', requireSession);
   app.route('/api/owner', inventoryRoutes);
   app.route('/api/owner', storeRoutes);
   app.route('/api/owner', mediaRoutes);
+  app.route('/api/owner', staffRoutes);
+  app.route('/api/admin', adminRoutes);
   app.route('/basic', basicRoutes);
   app.all('/api/*', (c) => c.json({ error: { code: 'not_found', message: 'Not found' } }, 404));
 

@@ -2,6 +2,7 @@
 // Usage: npm run demo:vercel -- https://<project>.vercel.app
 // Requires: npm run build  and  npm run demo:export  first. Deploy: cd deploy/vercel-demo && vercel deploy --prod
 import { build } from 'esbuild';
+import { build as buildSite } from 'vite';
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 
 const url = process.argv[2];
@@ -19,7 +20,9 @@ if (existsSync(OUT)) for (const f of ['api', 'data', 'public', 'package.json', '
 mkdirSync(`${OUT}/api`, { recursive: true });
 mkdirSync(`${OUT}/data`, { recursive: true });
 
-cpSync('dist', `${OUT}/public`, { recursive: true });
+process.env.VITE_PUBLIC_DEMO='1';
+await buildSite({build:{outDir:OUT+'/public',copyPublicDir:false}});
+for (const file of ['favicon.svg','robots.txt']) if(existsSync('public/'+file)) cpSync('public/'+file,OUT+'/public/'+file);
 // Kept outside public/: only the function can read it.
 cpSync('.data/public-demo.db', `${OUT}/data/demo.db`);
 

@@ -25,7 +25,7 @@ export default function SettingsPage() {
       setThreshold(String(data.settings.low_stock_threshold));
     }
   }, [data]);
-  const owner = user.role === 'owner';
+  const owner = user.role !== 'staff';
   return (
     <>
       <PageTitle title={t('set.title')} />

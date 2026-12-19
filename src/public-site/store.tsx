@@ -44,6 +44,11 @@ export interface PublicStore {
   slug: string;
   profile: PublicProfile;
   showPrices: boolean;
+  reviewDue?: string | null;
+  reviewedAt?: string | null;
+  bilingual?: boolean;
+  counter?: string | null;
+  sampleTypes?: boolean;
   publication: { version: number; publishedAt: string; itemCount: number } | null;
 }
 interface StoreState {
@@ -66,10 +71,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<number | null>(null);
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible') setNonce(n => n+1); };
+    document.addEventListener('visibilitychange', refresh);
+    const timer = window.setInterval(refresh, 60_000);
+    return () => { document.removeEventListener('visibilitychange', refresh); window.clearInterval(timer); };
+  }, []);
+  useEffect(() => {
     let live = true;
     setError(null);
     defaultSlug()
-      .then((slug) => api<PublicStore>(`/api/public/pharmacy/${slug}`))
+      .then(async (slug) => {
+        const initial = await api<PublicStore>('/api/public/pharmacy/' + slug);
+        if (!initial.sampleTypes || !initial.profile.is_demo) return initial;
+        try {
+          if (sessionStorage.getItem('xq-sample') === 'hospital') return api<PublicStore>('/api/public/pharmacy/sample-hospital');
+        } catch { /* Storage is optional */ }
+        return initial;
+      })
       .then((s) => live && setStore(normalise(s)))
       .catch((e: { status?: number; message?: string }) => {
         if (!live) return;

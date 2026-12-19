@@ -14,7 +14,9 @@ import { AboutPage, ContactPage, HomePage, LicencePharmacistPage, NotFoundPage, 
 import { MedicinesPage } from './public-site/MedicineSearch.tsx';
 
 // The owner dashboard is a separate lazily loaded bundle; public visitors never download it.
-const DashboardApp = lazy(() => import('./owner-dashboard/DashboardApp.tsx'));
+const DashboardApp = import.meta.env.VITE_PUBLIC_DEMO === '1'
+  ? function Locked() { return <main className="container section"><h1>Fictional store preview</h1><p>Owner sign-in is disabled in this demo.</p><a className="btn" href="/">Return to the store</a></main>; }
+  : lazy(() => import('./owner-dashboard/DashboardApp.tsx'));
 
 function Loading() {
   return <p className="container section" role="status">…</p>;
@@ -51,6 +53,7 @@ createRoot(document.getElementById('root')!).render(
               </Suspense>
             }
           />
+          <Route path="/admin" element={<Suspense fallback={<Loading />}><DashboardApp /></Suspense>} />
         </Routes>
       </BrowserRouter>
     </I18nProvider>

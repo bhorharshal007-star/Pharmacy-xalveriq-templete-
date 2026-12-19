@@ -20,12 +20,13 @@ import { activityStmt } from '../services/activity.ts';
 import { draftDiff, publishDraft, restorePublication } from '../services/publish.ts';
 import { confirmImport, createPreview } from '../services/import.ts';
 import { FIELDS, IMPORT_LIMITS, type Mapping } from '../services/import-parse.ts';
+import { requireMapping, policy } from '../services/policy.ts';
 import { hit } from '../services/rate-limit.ts';
 
 export const inventoryRoutes = new Hono<AppEnv>();
 
 const ITEM_COLS =
-  'id, sku, name, composition, strength, pack, form, manufacturer, quantity, availability, mrp_paise, active, created_at, updated_at';
+  'id, sku, name, composition, strength, pack, form, manufacturer, quantity, availability, selling_paise, mrp_paise, active, created_at, updated_at';
 
 const listQuery = z.object({
   q: z.string().max(80).optional(),
@@ -89,7 +90,7 @@ inventoryRoutes.post('/inventory', async (c) => {
   const d = parsed.data;
   const db = c.get('db');
   const p = await getPharmacyById(db, s.pharmacyId);
-  const sku = d.sku ? normaliseSku(d.sku) : await autoSku(d.name, d.strength ?? null, d.pack ?? null);
+  const sku = d.sku ? normaliseSku(d.sku) : await autoSku(d.name, d.strength ?? null, d.pack ?? null, d.manufacturer, d.form);
   const exists = await db.first('SELECT id FROM inventory_items WHERE pharmacy_id = ? AND sku = ?', [s.pharmacyId, sku]);
   if (exists) throw new ApiError(409, 'duplicate_sku', `An item with SKU ${sku} already exists (it may be archived)`);
   const id = newId();
@@ -97,8 +98,8 @@ inventoryRoutes.post('/inventory', async (c) => {
   const qty = d.quantity ?? null;
   await db.batch([
     {
-      sql: `INSERT INTO inventory_items (id, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, quantity, availability, mrp_paise, active, search_text, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+      sql: `INSERT INTO inventory_items (id, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, quantity, availability, selling_paise, mrp_paise, active, search_text, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       params: [
         id,
         s.pharmacyId,
@@ -111,6 +112,7 @@ inventoryRoutes.post('/inventory', async (c) => {
         d.manufacturer ?? null,
         qty,
         deriveAvailability(qty, p.low_stock_threshold, d.availability ?? null),
+        d.selling_paise ?? null,
         d.mrp_paise ?? null,
         buildSearchText({ name: d.name, composition: d.composition, strength: d.strength, manufacturer: d.manufacturer }),
         at,
@@ -118,7 +120,7 @@ inventoryRoutes.post('/inventory', async (c) => {
       ],
     },
     { sql: 'UPDATE pharmacies SET draft_revision = draft_revision + 1, updated_at = ? WHERE id = ?', params: [at, s.pharmacyId] },
-    activityStmt(s.pharmacyId, s.userId, 'inventory.created', { id, sku, name: d.name }, at),
+    activityStmt(s.pharmacyId, s.userId, 'inventory.created', { id, sku, before: null, after: { ...d, sku, availability: deriveAvailability(qty, p.low_stock_threshold, d.availability ?? null) } }, at),
   ]);
   const item = await db.first(`SELECT ${ITEM_COLS} FROM inventory_items WHERE id = ?`, [id]);
   return c.json({ item }, 201);
@@ -142,7 +144,7 @@ inventoryRoutes.patch('/inventory/:id', async (c) => {
     throw new ApiError(409, 'edit_conflict', 'This item was changed by someone else. Reload it before saving.');
   const p = await getPharmacyById(db, s.pharmacyId);
   const next = { ...cur } as Record<string, unknown>;
-  for (const k of ['name', 'composition', 'strength', 'pack', 'form', 'manufacturer', 'quantity', 'mrp_paise'] as const) if (k in d) next[k] = d[k] ?? null;
+  for (const k of ['name', 'composition', 'strength', 'pack', 'form', 'manufacturer', 'quantity', 'selling_paise', 'mrp_paise'] as const) if (k in d) next[k] = d[k] ?? null;
   if (d.sku !== undefined && d.sku !== null) {
     const sku = normaliseSku(d.sku);
     if (sku !== cur.sku) {
@@ -160,7 +162,7 @@ inventoryRoutes.patch('/inventory/:id', async (c) => {
   await db.batch([
     {
       sql: `UPDATE inventory_items SET sku = ?, name = ?, composition = ?, strength = ?, pack = ?, form = ?, manufacturer = ?, quantity = ?,
-              availability = ?, mrp_paise = ?, active = ?, search_text = ?, updated_at = ? WHERE id = ? AND pharmacy_id = ?`,
+              availability = ?, selling_paise = ?, mrp_paise = ?, active = ?, search_text = ?, updated_at = ? WHERE id = ? AND pharmacy_id = ?`,
       params: [
         next.sku as string,
         next.name as string,
@@ -171,6 +173,7 @@ inventoryRoutes.patch('/inventory/:id', async (c) => {
         next.manufacturer as string | null,
         next.quantity as number | null,
         next.availability as string,
+        next.selling_paise as number | null,
         next.mrp_paise as number | null,
         next.active as number,
         buildSearchText(next as never),
@@ -180,7 +183,11 @@ inventoryRoutes.patch('/inventory/:id', async (c) => {
       ],
     },
     { sql: 'UPDATE pharmacies SET draft_revision = draft_revision + 1, updated_at = ? WHERE id = ?', params: [at, s.pharmacyId] },
-    activityStmt(s.pharmacyId, s.userId, d.active === false ? 'inventory.archived' : 'inventory.updated', { id: cur.id, sku: next.sku }, at),
+    activityStmt(s.pharmacyId, s.userId, d.active === false ? 'inventory.archived' : 'inventory.updated', {
+      id: cur.id, sku: next.sku,
+      before: Object.fromEntries(Object.keys(d).filter(k => k !== 'updated_at').map(k => [k, cur[k]])),
+      after: Object.fromEntries(Object.keys(d).filter(k => k !== 'updated_at').map(k => [k, next[k]])),
+    }, at),
   ]);
   return c.json({ item: await db.first(`SELECT ${ITEM_COLS} FROM inventory_items WHERE id = ?`, [cur.id]) });
 });
@@ -239,7 +246,12 @@ inventoryRoutes.get('/draft', async (c) => {
   const p = await getPharmacyById(db, s.pharmacyId);
   const diff = await draftDiff(db, s.pharmacyId, p.current_publication_id);
   const activeCount = (await db.first<{ n: number }>('SELECT COUNT(*) AS n FROM inventory_items WHERE pharmacy_id = ? AND active = 1', [s.pharmacyId]))?.n ?? 0;
-  return c.json({ draftRevision: p.draft_revision, currentPublicationId: p.current_publication_id, activeCount, ...diff });
+  const rule=await policy(db,s.pharmacyId);
+  const disclosureTools = s.role!=='staff' && rule?.require_prices && rule.plan_id==='enterprise';
+  const prices = disclosureTools ? await db.all(
+    'SELECT i.sku,i.name,i.pack,i.strength,i.manufacturer,d.ptr,d.ptc,d.basis,d.effective,old.ptr oldPtr,old.ptc oldPtc FROM inventory_items i LEFT JOIN disclosure_drafts d ON d.pharmacy_id=i.pharmacy_id AND d.sku=i.sku LEFT JOIN disclosure_snapshots old ON old.publication_id=? AND old.sku=i.sku WHERE i.pharmacy_id=? AND i.active=1 ORDER BY i.name',
+    [p.current_publication_id,s.pharmacyId]) : undefined;
+  return c.json({ prices, draftRevision: p.draft_revision, currentPublicationId: p.current_publication_id, activeCount, ...diff });
 });
 
 const publishSchema = z
@@ -376,6 +388,7 @@ inventoryRoutes.get('/imports', async (c) => {
 const mappingSchema = z.object({ name: z.string().trim().min(1).max(60), mapping: z.partialRecord(z.enum(FIELDS), z.string().max(200).nullable()) }).strict();
 inventoryRoutes.get('/import/mappings', async (c) => {
   const s = c.get('session')!;
+  if ((await policy(c.get('db'),s.pharmacyId))?.plan_id==='basic') return c.json({mappings:[],fixed:true});
   const rows = await c.get('db').all<{ id: string; name: string; mapping_json: string }>(
     'SELECT id, name, mapping_json FROM mapping_profiles WHERE pharmacy_id = ? ORDER BY name',
     [s.pharmacyId],
@@ -384,6 +397,7 @@ inventoryRoutes.get('/import/mappings', async (c) => {
 });
 inventoryRoutes.post('/import/mappings', async (c) => {
   const s = requirePermission(c, 'import');
+  await requireMapping(c.get('db'),s.pharmacyId);
   const parsed = mappingSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) throw zodToApiError(parsed.error);
   const at = nowIso(c.get('now')());
@@ -396,7 +410,46 @@ inventoryRoutes.post('/import/mappings', async (c) => {
 });
 inventoryRoutes.delete('/import/mappings/:id', async (c) => {
   const s = requirePermission(c, 'import');
+  await requireMapping(c.get('db'),s.pharmacyId);
   const r = await c.get('db').run('DELETE FROM mapping_profiles WHERE id = ? AND pharmacy_id = ?', [c.req.param('id'), s.pharmacyId]);
   if (!r.changes) throw notFound('Mapping');
   return c.json({ ok: true });
+});
+
+// Prices belong to one store/counter, independently of MRP and private sales data.
+inventoryRoutes.put('/disclosure-price',async c=>{
+  const s=requirePermission(c,'publish');
+  const db=c.get('db');
+  const rule=await policy(db,s.pharmacyId);
+  if(s.role==='staff'||!rule?.require_prices||rule.plan_id!=='enterprise') throw new ApiError(403,'forbidden','Disclosure tools unavailable');
+  const input=z.object({sku:z.string().min(1).max(64),ptr:z.int().min(0).max(1000000000),ptc:z.int().min(0).max(1000000000),
+    basis:z.enum(['unit','pack']),effective:z.iso.date(),revision:z.int().nonnegative()}).strict().safeParse(await c.req.json().catch(()=>null));
+  if(!input.success) throw zodToApiError(input.error);
+  const v=input.data;
+  const item=await db.first<{pack:string|null}>('SELECT pack FROM inventory_items WHERE pharmacy_id=? AND sku=? AND active=1',[s.pharmacyId,v.sku]);
+  if(!item) throw notFound('Item');
+  if(v.basis==='pack'&&!item.pack) throw new ApiError(400,'pack_required','Enter pack size first');
+  try {
+    await db.batch([
+      {sql:'UPDATE pharmacies SET draft_revision=draft_revision+1,publish_guard=CASE WHEN draft_revision=? THEN 0 ELSE 1 END WHERE id=?',params:[v.revision,s.pharmacyId]},
+      {sql:'INSERT OR REPLACE INTO disclosure_drafts VALUES (?,?,?,?,?,?)',params:[s.pharmacyId,v.sku,v.ptr,v.ptc,v.basis,v.effective]},
+      activityStmt(s.pharmacyId,s.userId,'disclosure.draft',{sku:v.sku},nowIso(c.get('now')()))
+    ]);
+  }catch(e){if(String(e).includes('CHECK constraint'))throw new ApiError(409,'stale','Refresh the draft');throw e;}
+  return c.json({ok:true});
+});
+
+inventoryRoutes.post('/review',async c=>{
+  const s=requirePermission(c,'publish');
+  const db=c.get('db');
+  const p=await getPharmacyById(db,s.pharmacyId);
+  const body=z.object({publication:z.string(),revision:z.int(),confirm:z.literal(true)}).strict().safeParse(await c.req.json().catch(()=>null));
+  if(!body.success || !p.current_publication_id || body.data.publication!==p.current_publication_id || body.data.revision!==p.draft_revision ||
+     (await draftDiff(db,s.pharmacyId,p.current_publication_id)).hasChanges)
+    throw new ApiError(409,'review_conflict','Refresh and review your changes before confirming.');
+  const at=nowIso(c.get('now')());
+  const result=await db.run('INSERT INTO stock_reviews SELECT id,current_publication_id,?,? FROM pharmacies WHERE id=? AND current_publication_id=? AND draft_revision=?',
+    [at,s.userId,s.pharmacyId,p.current_publication_id,p.draft_revision]);
+  if(!result.changes) throw new ApiError(409,'stale','Refresh this page.');
+  return c.json({reviewedAt:at});
 });

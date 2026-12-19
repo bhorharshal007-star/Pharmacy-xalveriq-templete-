@@ -3,13 +3,14 @@ import { z } from 'zod';
 import type { AppEnv } from '../types.ts';
 import { ApiError, notFound, zodToApiError } from '../lib/http.ts';
 import { currentPublication, getPharmacyBySlug, PUBLIC_PROFILE_COLUMNS, shapeProfile, type PharmacyRow } from '../services/pharmacy.ts';
+import { lastReview, policy } from '../services/policy.ts';
 import { asciiLower, AVAILABILITY } from '../services/inventory.ts';
 import { blobToBytes, isPubliclyReferenced, mediaUrl } from '../services/media.ts';
 
 export const publicRoutes = new Hono<AppEnv>();
 
 const slugRe = /^[a-z0-9-]{3,48}$/;
-const RESPONSE_VERSION = 'r2';
+const RESPONSE_VERSION = 'r4';
 
 /** Resolves a public store. In preview mode only signed-in members of that store may view it (noindex is not access control). */
 async function resolveStore(c: Context<AppEnv>): Promise<PharmacyRow> {
@@ -46,8 +47,15 @@ publicRoutes.get('/pharmacy/:slug', async (c) => {
   );
   if (!profile) throw notFound('Pharmacy');
   const pub = await currentPublication(db, p.id);
-  if (cacheable(c, `${p.id}:${profile.updated_at}:${pub?.id ?? 'none'}:${p.show_prices}`)) return c.body(null, 304);
+  const rule = await policy(db,p.id);
+  const reviewedAt = await lastReview(db,p.id,pub?.id ?? null);
+  const interval = await db.first<{interval_days:number}>('SELECT interval_days FROM reminder_settings WHERE pharmacy_id=?',[p.id]);
+  const reviewDue = pub && interval ? new Date(Date.parse(reviewedAt ?? pub.created_at)+interval.interval_days*86400000).toISOString() : null;
+  const counter = pub ? (await db.first<{counter:string}>('SELECT counter FROM disclosure_snapshots WHERE publication_id=? LIMIT 1',[pub.id]))?.counter ?? null : null;
+  if (cacheable(c, [reviewDue,rule?.plan_id !== 'basic',p.id].join('-') + `:${profile.updated_at}:${pub?.id ?? 'none'}:${p.show_prices}`)) return c.body(null, 304);
   return c.json({
+    reviewedAt, reviewDue, counter, bilingual: rule?.plan_id !== 'basic',
+    sampleTypes: !!profile.is_demo && ['sample-hospital','sharma-medical-store-demo'].includes(p.slug) && !!(await getPharmacyBySlug(db,'sample-hospital')),
     slug: p.slug,
     profile: shapeProfile(profile, p.slug),
     showPrices: !!p.show_prices,
@@ -129,11 +137,15 @@ export async function queryPublishedInventory(
   if (!p.current_publication_id) return { items: [], total: 0, page: 1, pageSize: params.pageSize, forms: [] as string[] };
   const where = ['pharmacy_id = ?', 'publication_id = ?'];
   const args: (string | number)[] = [p.id, p.current_publication_id];
-  const q = asciiLower((params.q ?? '').replace(/\s+/g, ' ').trim());
+  const raw = asciiLower((params.q ?? '').normalize('NFKC').trim());
+  const q = raw.replace(/पैरासिटामोल|पेरासिटामोल/gu,'paracetamol')
+    .replace(/(\d)(mcg|mg|ml|g|kg|iu)\b/g,'$1 $2').replace(/[\s,;:()/+\u2010-\u2015-]+/gu,' ').trim();
+  if (raw && !q) where.push('0');
   if (q) {
-    // instr() avoids LIKE wildcard injection; every term must match (name, composition, strength, manufacturer).
-    for (const term of q.split(' ').slice(0, 5)) {
-      where.push('instr(search_text, ?) > 0');
+    for (const term of new Set(q.split(' '))) {
+      if (term === 'paracetamol' || term === 'para') {
+        where.push("(instr(search_text, ?) > 0 OR instr(search_text,'पैरासिटामोल') > 0 OR instr(search_text,'पेरासिटामोल') > 0)");
+      } else where.push('instr(search_text, ?) > 0');
       args.push(term);
     }
   }
@@ -147,11 +159,12 @@ export async function queryPublishedInventory(
   }
   const w = where.join(' AND ');
   const total = (await db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM published_inventory_items WHERE ${w}`, args))?.n ?? 0;
-  const priceCol = p.show_prices ? 'mrp_paise' : 'NULL AS mrp_paise';
+  const priceCol = p.show_prices ? 'selling_paise, mrp_paise' : 'NULL AS selling_paise, NULL AS mrp_paise';
+  const firstHindi = /[ऀ-ॿ]/u.test(raw) && params.sort === 'name' ? "CASE WHEN name GLOB '*[ऀ-ॿ]*' THEN 0 ELSE 1 END, " : '';
   const items = await db.all(
-    `SELECT name, composition, strength, pack, form, manufacturer, availability, ${priceCol}
+    `SELECT sku,name, composition, strength, pack, form, manufacturer, availability, ${priceCol}
        FROM published_inventory_items WHERE ${w}
-      ORDER BY ${PUBLIC_SORT[p.show_prices ? params.sort : params.sort.startsWith('mrp') ? 'name' : params.sort]} LIMIT ? OFFSET ?`,
+      ORDER BY ${firstHindi}${PUBLIC_SORT[p.show_prices ? params.sort : params.sort.startsWith('mrp') ? 'name' : params.sort]} LIMIT ? OFFSET ?`,
     [...args, params.pageSize, (params.page - 1) * params.pageSize],
   );
   const forms = (
@@ -160,7 +173,12 @@ export async function queryPublishedInventory(
       [p.id, p.current_publication_id],
     )
   ).map((r) => r.form);
-  return { items, total, page: params.page, pageSize: params.pageSize, forms };
+  const markers=items.map(()=>'?').join(',');
+  const prices=items.length ? await db.all<{sku:string;ptr:number;ptc:number;basis:string;effective:string}>(
+    'SELECT sku,ptr,ptc,basis,effective FROM disclosure_snapshots WHERE publication_id=? AND sku IN ('+markers+')',
+    [p.current_publication_id,...items.map(i=>String(i.sku))]) : [];
+  const lookup=new Map(prices.map(({sku,...price})=>[sku,price]));
+  return { items:items.map(({sku,...item})=>({...item,...(lookup.has(String(sku))?{disclosure:lookup.get(String(sku))}:{})})), total, page: params.page, pageSize: params.pageSize, forms };
 }
 
 publicRoutes.get('/pharmacy/:slug/inventory', async (c) => {

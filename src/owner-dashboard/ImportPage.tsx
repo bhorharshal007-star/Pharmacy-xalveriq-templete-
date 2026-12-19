@@ -48,7 +48,7 @@ export default function ImportPage() {
   const [done, setDone] = useState(false);
   const [mapName, setMapName] = useState('');
   const hist = useLoad<Hist>('/api/owner/imports');
-  const saved = useLoad<{ mappings: { id: string; name: string; mapping: Mapping }[] }>('/api/owner/import/mappings');
+  const saved = useLoad<{ fixed?:boolean; mappings: { id: string; name: string; mapping: Mapping }[] }>('/api/owner/import/mappings');
   if (!can(user, 'import')) return <Message kind="error">{t('err.forbidden')}</Message>;
 
   const runPreview = async (opts: { sheet?: string; mapping?: Mapping | null } = {}) => {
@@ -160,7 +160,7 @@ export default function ImportPage() {
               </select>
             </div>
           )}
-          <details className="card" open={preview.needsMapping}>
+          <details hidden={saved.data?.fixed} className="card" open={preview.needsMapping}>
             <summary>
               <strong style={{ fontWeight: 500 }}>{t('imp.mapping')}</strong>
             </summary>

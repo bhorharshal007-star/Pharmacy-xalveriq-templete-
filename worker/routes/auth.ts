@@ -1,11 +1,13 @@
+import { issueSession } from '../services/issue-session.ts';
+import { googleRoutes } from './google.ts';
 import { Hono } from 'hono';
-import { setCookie, deleteCookie } from 'hono/cookie';
+import { deleteCookie } from 'hono/cookie';
 import { z } from 'zod';
 import type { AppEnv } from '../types.ts';
 import { ApiError, unauthorized, zodToApiError } from '../lib/http.ts';
-import { DUMMY_HASH, hashPassword, randomToken, sha256Hex, verifyPassword } from '../lib/crypto.ts';
-import { addMinutes, nowIso } from '../lib/time.ts';
-import { checkOrigin, cookieName, requireSession, SESSION_ABSOLUTE_HOURS } from '../middleware/security.ts';
+import { DUMMY_HASH, hashPassword, verifyPassword } from '../lib/crypto.ts';
+import { nowIso } from '../lib/time.ts';
+import { checkOrigin, cookieName, requireSession } from '../middleware/security.ts';
 import { clear, hit, peek } from '../services/rate-limit.ts';
 import { activityStmt } from '../services/activity.ts';
 
@@ -13,6 +15,7 @@ const loginSchema = z
   .object({
     email: z.string().trim().email().max(200),
     password: z.string().min(1).max(200),
+    remember: z.boolean().optional(),
     store: z.string().regex(/^[a-z0-9-]{3,48}$/).optional(),
   })
   .strict();
@@ -22,6 +25,7 @@ export const LOGIN_WINDOW_SECONDS = 15 * 60;
 export const MAX_LOGIN_ATTEMPTS_PER_IP = 30;
 
 export const authRoutes = new Hono<AppEnv>();
+authRoutes.route('/', googleRoutes);
 
 authRoutes.post('/login', async (c) => {
   checkOrigin(c);
@@ -29,7 +33,7 @@ authRoutes.post('/login', async (c) => {
     throw new ApiError(415, 'unsupported_media_type', 'JSON body required');
   const parsed = loginSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) throw zodToApiError(parsed.error);
-  const { email, password, store } = parsed.data;
+  const { email, password, store, remember } = parsed.data;
   const db = c.get('db');
   const now = c.get('now')();
   const ip = c.get('clientIp');
@@ -62,26 +66,7 @@ authRoutes.post('/login', async (c) => {
     throw new ApiError(401, 'invalid_credentials', 'Email or password is incorrect');
   }
   await clear(db, failKey);
-  const token = randomToken(32);
-  const csrf = randomToken(24);
-  const expires = addMinutes(now, SESSION_ABSOLUTE_HOURS * 60);
-  await db.batch([
-    // Limit concurrent sessions per user; delete expired ones opportunistically.
-    { sql: 'DELETE FROM sessions WHERE expires_at <= ?', params: [nowIso(now)] },
-    {
-      sql: 'INSERT INTO sessions (id, user_id, pharmacy_id, csrf_token, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      params: [await sha256Hex(token), user.id, membership.pharmacy_id, csrf, nowIso(now), nowIso(now), nowIso(expires)],
-    },
-    activityStmt(membership.pharmacy_id, user.id, 'auth.login', {}, nowIso(now)),
-  ]);
-  const cfg = c.get('config');
-  setCookie(c, cookieName(cfg.secureCookies), token, {
-    httpOnly: true,
-    secure: cfg.secureCookies,
-    sameSite: 'Strict',
-    path: '/',
-    maxAge: SESSION_ABSOLUTE_HOURS * 3600,
-  });
+  const csrf = await issueSession(c,user.id,membership.pharmacy_id,remember);
   return c.json({ ok: true, csrfToken: csrf });
 });
 
@@ -95,6 +80,32 @@ authRoutes.get('/session', async (c) => {
     csrfToken: s.csrfToken,
     expiresAt: s.expiresAt,
   });
+});
+
+authRoutes.get('/stores', requireSession, async c => {
+  const s = c.get('session')!;
+  if (s.role !== 'admin') return c.json({stores:[]});
+  const stores = await c.get('db').all<{slug:string;businessName:string}>(
+    `SELECT p.slug,pr.business_name AS businessName FROM memberships m
+      JOIN pharmacies p ON p.id=m.pharmacy_id JOIN profiles pr ON pr.pharmacy_id=p.id
+      WHERE m.user_id=? AND m.role='owner' AND p.status='active' ORDER BY pr.business_name`,[s.userId]);
+  return c.json({stores});
+});
+
+authRoutes.post('/switch', requireSession, async c => {
+  const s = c.get('session')!;
+  if (s.role !== 'admin') throw new ApiError(403,'forbidden','Only platform administrators can switch pharmacies');
+  const parsed = z.object({store:z.string().regex(/^[a-z0-9-]{3,48}$/)}).strict().safeParse(await c.req.json().catch(()=>null));
+  if (!parsed.success) throw zodToApiError(parsed.error);
+  const db = c.get('db');
+  const target = await db.first<{id:string}>(
+    `SELECT p.id FROM memberships m JOIN pharmacies p ON p.id=m.pharmacy_id
+      WHERE m.user_id=? AND m.role='owner' AND p.status='active' AND p.slug=?`,[s.userId,parsed.data.store]);
+  if (!target) throw new ApiError(404,'not_found','Authorised pharmacy not found');
+  if (target.id === s.pharmacyId) return c.json({ok:true});
+  const csrf = await issueSession(c,s.userId,target.id);
+  await db.run('DELETE FROM sessions WHERE id=?',[s.sessionId]);
+  return c.json({ok:true,csrfToken:csrf});
 });
 
 authRoutes.post('/logout', requireSession, async (c) => {

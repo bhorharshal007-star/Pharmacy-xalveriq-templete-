@@ -6,6 +6,8 @@ export type AppMode = 'demo' | 'preview' | 'production';
 export interface Bindings {
   DB?: unknown;
   db?: Db;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
   APP_MODE?: string;
   PUBLIC_BASE_URL?: string;
   DEFAULT_STORE_SLUG?: string;

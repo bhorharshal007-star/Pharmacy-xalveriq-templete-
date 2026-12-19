@@ -35,25 +35,29 @@ const FULL: Record<string, string> = { monday: 'Mon', tuesday: 'Tue', wednesday:
 
 /** Today's hours row (Asia/Kolkata), matched from simple owner-entered day text such as "Monday – Saturday". */
 export function todayHours<T extends HoursRow>(hours: T[], now = new Date()): T | null {
-  const today = ORDER.indexOf(nowParts(now).wd);
-  for (const h of hours) {
-    const ds = h.days.toLowerCase().match(/monday|tuesday|wednesday|thursday|friday|saturday|sunday|daily|every day/g);
-    if (!ds) continue;
-    if (ds.includes('daily') || ds.includes('every day')) return h;
-    const idx = ds.map((d) => ORDER.indexOf(FULL[d]));
-    const covers = idx.length === 2 && /–|-|to/.test(h.days) ? today >= idx[0] && today <= idx[1] : idx.includes(today);
-    if (covers) return h;
-  }
-  return null;
+  return matchingHours(hours,now)[0] ?? null;
 }
-
-/** Is the store open right now (Asia/Kolkata)? Returns null when no hours are configured. */
-export function openNow(hours: HoursRow[], now = new Date()): boolean | null {
+function matchingHours<T extends HoursRow>(hours:T[], now:Date):T[] {
+  const today = ORDER.indexOf(nowParts(now).wd);
+  const date = new Date(now.getTime()+19800000).toISOString().slice(0,10);
+  const exceptions = hours.filter(h=>h.days === date);
+  if (exceptions.length) return exceptions;
+  return hours.filter(h=>{
+    const ds = h.days.toLowerCase().match(/monday|tuesday|wednesday|thursday|friday|saturday|sunday|daily|every day/g);
+    if (!ds) return false;
+    if (ds.includes('daily') || ds.includes('every day')) return true;
+    const idx = ds.map(d => ORDER.indexOf(FULL[d]));
+    if (idx.length !== 2 || !/–|-|to/i.test(h.days)) return idx.includes(today);
+    return (today-idx[0]+7)%7 <= (idx[1]-idx[0]+7)%7;
+  });
+}
+export function openNow(hours:HoursRow[], now=new Date()): boolean | null {
   if (!hours.length) return null;
-  const h = todayHours(hours, now);
-  if (!h) return false;
   const { hm } = nowParts(now);
-  return hm >= h.open && hm < h.close;
+  const today = matchingHours(hours,now);
+  if (today.some(h=>h.open === h.close)) return false;
+  return today.some(h=>hm >= h.open && (h.close < h.open || hm < h.close)) ||
+    matchingHours(hours,new Date(now.getTime()-86400000)).some(h=>h.close<h.open && hm<h.close);
 }
 
 const HI_DAYS: Record<string, string> = {

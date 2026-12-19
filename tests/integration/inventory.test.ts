@@ -25,6 +25,8 @@ describe('inventory CRUD (drafts)', () => {
     // Edit
     const edit = await t.req(`/api/owner/inventory/${item.id}`, { method: 'PATCH', cookie, csrf, body: JSON.stringify({ quantity: 0 }) });
     expect((await t.json<{ item: Item }>(edit)).item.availability).toBe('out_of_stock');
+    const audit = await t.db.first<{detail_json:string}>("SELECT detail_json FROM activity_logs WHERE action='inventory.updated' ORDER BY created_at DESC LIMIT 1");
+    expect(JSON.parse(audit!.detail_json)).toMatchObject({id:item.id,before:{quantity:3},after:{quantity:0}});
     // Unknown vs zero
     const unk = await t.req(`/api/owner/inventory/${item.id}`, { method: 'PATCH', cookie, csrf, body: JSON.stringify({ quantity: null }) });
     expect((await t.json<{ item: Item }>(unk)).item.availability).toBe('unknown');

@@ -36,7 +36,12 @@ export function BrandMark({ p, size = 36 }: { p: PublicProfile; size?: number })
 
 export function OpenStatus({ p }: { p: PublicProfile }) {
   const { t } = useI18n();
-  const open = openNow(p.hours);
+  const [now,setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()),30000);
+    return () => clearInterval(timer);
+  }, []);
+  const open = openNow(p.hours, now);
   if (open === null) return null;
   return <span className={`status-dot ${open ? 'is-open' : 'is-closed'}`}>{open ? t('home.openNow') : t('home.closedNow')}</span>;
 }
@@ -45,7 +50,7 @@ export function TodayHours({ p }: { p: PublicProfile }) {
   const { t } = useI18n();
   if (!p.hours.length) return <>{t('home.hoursNotSet')}</>;
   const h = todayHours(p.hours);
-  return <>{h ? `${t('home.today')} ${h.open} – ${h.close}` : t('home.closedToday')}</>;
+  return <>{h && h.open !== h.close ? `${t('home.today')} ${h.open} – ${h.close}` : t('home.closedToday')}</>;
 }
 
 function Shell() {
@@ -55,6 +60,7 @@ function Shell() {
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
   useEffect(() => {
+    if (store?.bilingual === false) { setLang('en'); return; }
     if (store && !hasSavedLanguage() && store.profile.default_language === 'hi') setLang('hi');
   }, [store, setLang]);
   useEffect(() => {
@@ -85,7 +91,15 @@ function Shell() {
       </a>
       {p?.is_demo && (
         <div className="demo-strip" role="note">
-          <div className="container">{t('demo.banner')}</div>
+          <div className="container">{t('demo.banner')}
+            {store?.sampleTypes && <label className="sample-type">{pick("Sample pharmacy type","नमूना फ़ार्मेसी का प्रकार")}
+              <select value={store.slug === 'sample-hospital' ? 'hospital':'retail'} onChange={e=>{
+                try {sessionStorage.setItem('xq-sample',e.target.value);window.location.reload();}
+                catch { e.target.setCustomValidity('Enable session storage to change the sample.'); e.target.reportValidity(); }
+              }}>
+                <option value="retail">{pick('Retail','खुदरा')}</option><option value="hospital">{pick('Hospital','अस्पताल')}</option>
+              </select></label>}
+          </div>
         </div>
       )}
       {p && (
@@ -103,7 +117,7 @@ function Shell() {
               </span>
             )}
             <span className="util-spacer" />
-            <LanguageToggle />
+            {store?.bilingual !== false && <LanguageToggle />}
           </div>
         </div>
       )}
@@ -124,6 +138,7 @@ function Shell() {
             ))}
           </nav>
           <div className="header-actions">
+            {import.meta.env.VITE_PUBLIC_DEMO !== '1' && <Link className="staff-entry" to="/login">{pick('Staff sign in','स्टाफ प्रवेश')}</Link>}
             {p && (
               <span className="header-cta">
                 <ContactAction kind="call" p={p} variant="primary" label={t('nav.callPharmacy')} />
@@ -226,6 +241,9 @@ function Shell() {
             <p className="footer-meta">
               <span>{t('footer.software')}</span>
               {p.show_xalveriq_credit && <span>{t('footer.credit')}</span>}
+              {p.is_demo && <a href={['127.0.0.1','localhost'].includes(window.location.hostname)
+                ? 'http://127.0.0.1:5178/industries/pharmacy/' : 'https://xalveriq.vercel.app/industries/pharmacy/'}>
+                {pick('Get a website for your pharmacy','अपनी फ़ार्मेसी के लिए वेबसाइट देखें')}</a>}
               <Link to="/privacy">{t('nav.privacy')}</Link>
               <Link to="/login">{t('footer.ownerLogin')}</Link>
             </p>

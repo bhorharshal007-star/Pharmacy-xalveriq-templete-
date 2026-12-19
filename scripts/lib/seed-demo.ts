@@ -10,6 +10,7 @@ export const DEMO_USERS = {
   owner: { email: 'owner@demo.local', password: 'DemoOwner#2026' },
   staff: { email: 'staff@demo.local', password: 'DemoStaff#2026' },
   storeBOwner: { email: 'owner-b@demo.local', password: 'DemoOwnerB#2026' },
+  admin: { email: 'admin@demo.local', password: 'DemoAdmin#2026' },
 };
 export const DEMO_SLUG = 'sharma-medical-store-demo';
 export const FIXTURE_B_SLUG = 'isolation-fixture-store';
@@ -37,8 +38,11 @@ export async function seedDemo(db: Db, now = new Date()) {
     { ...DEMO_USERS.staff, displayName: 'Demo Staff', isDemo: true, pharmacyId: storeA, role: 'staff', permissions: ['inventory_edit', 'import'] },
     at0,
   );
+  await db.run("INSERT INTO store_policy(pharmacy_id,plan_id,kind) VALUES (?,'professional','retail')",[storeA]);
   const catalog = demoCatalog();
   await insertItems(db, storeA, catalog, 10, at0);
+  // Illustrative pack prices only for this fictional retail fixture.
+  await db.run('UPDATE inventory_items SET selling_paise=CAST(mrp_paise*0.92 AS INTEGER) WHERE pharmacy_id=? AND mrp_paise IS NOT NULL',[storeA]);
   // Sample history: a genuine publication 9 days ago, a small edit, then a second publication 2 days ago.
   let rev = (await db.first<{ draft_revision: number }>('SELECT draft_revision FROM pharmacies WHERE id = ?', [storeA]))!.draft_revision;
   const pub1 = await publishDraft(db, { pharmacyId: storeA, userId: owner, expectedRevision: rev, expectedPublicationId: null, note: 'Initial demo stock list', at: at0 });
@@ -72,5 +76,20 @@ export async function seedDemo(db: Db, now = new Date()) {
   await publishDraft(db, { pharmacyId: storeB, userId: ownerB, expectedRevision: revB, expectedPublicationId: null, note: 'Fixture B publication', at: at0 });
   // A private, unpublished draft item in store B (must never leak).
   await insertItems(db, storeB, [{ sku: 'B-SECRET', name: 'UNPUBLISHED-B-DRAFT-ITEM', composition: '', strength: '', pack: '', form: 'Tablet', manufacturer: '', quantity: 1, mrp: '1' }], 10, at0);
+  const hospital = await createStore(db,{slug:'sample-hospital',isDemo:true,profile:{
+    business_name:'Sample Hospital Pharmacy — Demo', business_name_hi:'नमूना अस्पताल फ़ार्मेसी — डेमो',
+    address_line:'Example Campus · East Wing',city:'Sample Nagar',hours:DEMO_PROFILE.hours
+  }},at0);
+  await db.run("INSERT INTO store_policy(pharmacy_id,plan_id,kind,counter,require_prices) VALUES (?,'enterprise','hospital','East Wing · Counter A',1)",[hospital]);
+  const sample = catalog.filter(r=>r.sku.startsWith('SAMPLE-'));
+  await insertItems(db,hospital,sample,10,at0);
+  for (const row of sample) await db.run("INSERT INTO disclosure_drafts VALUES (?,?,?,?,'pack',?)",[hospital,row.sku,1200,1450,at1.slice(0,10)]);
+  const revision = (await db.first<{draft_revision:number}>('SELECT draft_revision FROM pharmacies WHERE id=?',[hospital]))!.draft_revision;
+  await publishDraft(db,{pharmacyId:hospital,userId:null,expectedRevision:revision,expectedPublicationId:null,note:'Fictional counter sample',at:at1});
+  const admin = await createUser(db, { ...DEMO_USERS.admin, displayName: 'Xalveriq Demo Administrator', isDemo: true, pharmacyId: storeA, role: 'owner' }, at0);
+  await db.batch([
+    { sql: 'UPDATE users SET platform_admin=1 WHERE id=?', params: [admin] },
+    { sql: "INSERT INTO memberships (user_id,pharmacy_id,role,permissions,created_at) VALUES (?,?,'owner','[]',?)", params: [admin,hospital,at0] },
+  ]);
   return { storeA, storeB, owner, ownerB, itemCount: catalog.length };
 }

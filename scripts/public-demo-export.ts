@@ -2,19 +2,17 @@
  * Builds the data for a PUBLIC demo deployment and writes it as SQL for `wrangler d1 execute --file`.
  *
  * Safety:
- * - Starts from a fresh database: fictional "Sharma Medical Store — Demo" only (the isolation test store is removed).
- * - Every user gets a random password that is never printed or stored, so nobody can sign in,
+ * - Starts from a fresh database: fictional retail and hospital samples only (the isolation test store is removed).
+ * - Users, memberships and private drafts are removed,
  *   on top of production mode refusing demo accounts.
  * - No sessions, rate-limit rows or activity logs are exported.
  *
  * Usage: npm run demo:export            -> .data/public-demo.sql  (git-ignored)
  */
-import { existsSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { existsSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { openSqlite } from '../server/sqlite-adapter.ts';
 import { migrate } from './lib/migrations.ts';
-import { seedDemo, DEMO_SLUG, FIXTURE_B_SLUG } from './lib/seed-demo.ts';
-import { hashPassword, newId } from '../worker/lib/crypto.ts';
+import { seedDemo, FIXTURE_B_SLUG } from './lib/seed-demo.ts';
 
 const DB = '.data/public-demo.db';
 const OUT = '.data/public-demo.sql';
@@ -32,18 +30,26 @@ raw.exec('PRAGMA foreign_keys = ON');
 raw.prepare('DELETE FROM pharmacies WHERE slug = ?').run(FIXTURE_B_SLUG);
 raw.exec('DELETE FROM users WHERE id NOT IN (SELECT user_id FROM memberships)');
 
-// Unusable random passwords (never shown or saved).
-for (const { id } of raw.prepare('SELECT id FROM users').all() as { id: string }[]) {
-  raw.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(randomBytes(32).toString('base64url')), id);
-}
+// Ship only active public snapshots. Secure deletion and VACUUM remove residual draft pages.
+raw.exec(`PRAGMA secure_delete=ON;
+  DELETE FROM inventory_imports;
+  DELETE FROM inventory_items;
+  DELETE FROM users;
+  DELETE FROM activity_logs;
+  DELETE FROM mapping_profiles;
+  DELETE FROM disclosure_items;
+  DELETE FROM disclosure_drafts;
+  DELETE FROM service_requests;
+  DELETE FROM stock_reviews;
+  DELETE FROM store_policy;
+  DELETE FROM inventory_publications WHERE id NOT IN (SELECT current_publication_id FROM pharmacies WHERE current_publication_id IS NOT NULL);
+  UPDATE inventory_publications SET note=NULL;
+  UPDATE profiles SET private_notes=NULL,contact_links_enabled=0;
+  DELETE FROM licences WHERE is_public=0;
+  DELETE FROM pharmacists WHERE is_public=0;
+  VACUUM;`);
 
-// Sample logo (fictional), the same image used in the screenshots.
-const store = raw.prepare('SELECT id FROM pharmacies WHERE slug = ?').get(DEMO_SLUG) as { id: string };
-const logo = readFileSync('demo-data/sample-logo.png');
-const mediaId = newId();
-raw.prepare('INSERT INTO media (id, pharmacy_id, kind, mime, bytes, size, created_by, created_at) VALUES (?,?,?,?,?,?,NULL,?)')
-  .run(mediaId, store.id, 'logo', 'image/png', logo, logo.length, new Date().toISOString());
-raw.prepare('UPDATE profiles SET logo_media_id = ?, public_url = NULL WHERE pharmacy_id = ?').run(mediaId, store.id);
+raw.prepare('UPDATE profiles SET public_url = NULL').run();
 
 const quote = (v: unknown): string => {
   if (v === null || v === undefined) return 'NULL';

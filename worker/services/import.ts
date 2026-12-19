@@ -18,6 +18,8 @@ import {
 import { availabilitySql, SEARCH_TEXT_SQL } from './inventory.ts';
 import { activityStmt } from './activity.ts';
 
+import { policy } from './policy.ts';
+const basicHeaders = ['Medicine Name','Generic Name','Strength','Pack Size','Manufacturer','SKU','Quantity','MRP'];
 export const PREVIEW_TTL_MINUTES = 30;
 export type ImportMode = 'add' | 'merge' | 'replace';
 
@@ -58,6 +60,10 @@ export async function createPreview(
   if (usable.length === 0) throw new ApiError(400, 'no_data', 'No header row or data was found in the file');
   const sheet = opts.sheetName ? usable.find((s) => s.name === opts.sheetName) : usable[0];
   if (!sheet) throw new ApiError(400, 'sheet_not_found', 'Selected worksheet was not found');
+  if ((await policy(db,opts.pharmacyId))?.plan_id==='basic' &&
+      (opts.mapping || JSON.stringify(sheet.headers)!==JSON.stringify(basicHeaders))) {
+    throw new ApiError(400,'template_only','Use the unmodified sample template headings for this store.');
+  }
   const auto = autoMapping(sheet.headers);
   const mapping: Mapping = {};
   for (const f of FIELDS) {
@@ -90,7 +96,24 @@ export async function createPreview(
     unchanged = 0;
   const samples: { status: string; row: NormalisedRow }[] = [];
   const fileSkus = new Set<string>();
+  const key = (v:unknown) => String(v??'').normalize('NFKC').trim().toLowerCase();
+  const identity = (v:{name:unknown;strength:unknown;pack:unknown})=>JSON.stringify([v.name,v.strength,v.pack].map(key));
+  const index = new Map<string,typeof existing>();
+  for(const e of existing){
+    const id=identity({name:e.name,strength:e.strength,pack:e.pack});
+    const group=index.get(id) ?? [];
+    group.push(e);
+    index.set(id,group);
+  }
   for (const r of valid) {
+    if (r.sku.startsWith('AUTO-') && !bySku.has(r.sku)) {
+      const candidates=index.get(identity(r)) ?? [];
+      const matches=candidates.filter(e=>(!r.manufacturer || key(e.manufacturer)===key(r.manufacturer)) && (!r.form || key(e.form)===key(r.form)));
+      if (matches.length>1 || (candidates.length && !r.manufacturer && !matches.length))
+        throw new ApiError(409,'ambiguous_match','Provide the existing SKU for row '+r.rowNumber+' to distinguish products.');
+      if (matches.length===1) r.sku=matches[0].sku;
+    }
+    if (fileSkus.has(r.sku)) throw new ApiError(409,'duplicate_match','More than one row matches the same SKU. Check row '+r.rowNumber);
     fileSkus.add(r.sku);
     const e = bySku.get(r.sku);
     let status: string;

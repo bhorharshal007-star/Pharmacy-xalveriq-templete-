@@ -12,6 +12,8 @@ import { loadConfig } from '../worker/env.ts';
 
 loadDotEnv();
 const env = {
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
   APP_MODE: process.env.APP_MODE,
   PUBLIC_BASE_URL: process.env.PUBLIC_BASE_URL,
   DEFAULT_STORE_SLUG: process.env.DEFAULT_STORE_SLUG,

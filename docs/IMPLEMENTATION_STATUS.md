@@ -1,6 +1,6 @@
 # Implementation status — Xalveriq Pharmacy Solutions
 
-Source of truth for progress. Last updated: **13 Dec 2026 (IST)**.
+Source of truth for progress. Last updated: **19 Dec 2026 (IST)**.
 Status values: `pending` · `in progress` · `verified` · `blocked`.
 "Verified" means the check below was actually run in this repository and passed.
 
@@ -8,7 +8,7 @@ Status values: `pending` · `in progress` · `verified` · `blocked`.
 
 | Track | State |
 |---|---|
-| **Local demo readiness** | **Ready.** Built app runs at http://127.0.0.1:8787 (demo store) and http://127.0.0.1:8790 (second fictional store); all automated checks pass (see Template V2 section). |
+| **Local demo readiness** | **Ready.** Built app runs locally with a fictional store. Latest checks: 82 unit/integration and 14 browser tests passed. See the 19 December follow-up and `LOCAL_HANDOVER.md`. |
 | **Commercial production readiness** | **Not ready.** Needs a real client's verified documents, regulatory verification, approved hosting (D1/Workers), a real domain, a password-reset flow and an independent security review. See "Open items". |
 
 ## Phases
@@ -152,3 +152,24 @@ Website repo: `OneDrive/Documents/Claude Code website` (static Vercel site, remo
 - Website (pushed, live 14 Dec 2026): xalveriq.vercel.app now leads with Pharmacy Discovery (default hero demo tab, first service card, first Our Work showcase); pharmacy screenshots refreshed to the glass design; animated How-it-works connectors on `/industries/pharmacy/`. Website commits e080407, 56b5270.
 - GitHub: source pushed 14 Dec 2026 to https://github.com/bhorharshal007-star/Pharmacy-xalveriq-templete- (public, branch `main`). Commit author emails use the GitHub no-reply address; the Vercel demo still deploys from the generated `deploy/vercel-demo` bundle via the CLI, not from Git.
 - 14 Dec 2026: owner dashboard, login and QR poster moved onto the glass theme (commit a73e459; lint/typecheck clean, vitest 69/69, e2e 12/12); demo redeployed to Vercel. Website pharmacy page: new dashboard/upload/history/QR screenshots, animated feature tiles and auto-advancing gallery (reduced-motion safe).
+
+## 18 December 2026 · local review
+- Store policy v2026-12-17.1 is per pharmacy ID. The demo has separate retail and hospital snapshots. Plan terms stay out of public catalogues. The generated public bundle contains a restricted read-only handler. Start its local preview with node scripts/vercel-demo/preview.mjs after assembling it in a disposable workspace.
+- Migration 0004 adds policy, stock reviews, draft and published counter prices in paise, and service requests. Legacy accounts retain their existing workflow. Map stores after explicit review. No change to existing customer terms. A branch or counter currently requires its own store ID.
+- Verified locally in Chrome and SQLite. 75 tests and 12 browser cases passed. D1, platform deployment, monitoring, managed backups, real owner messaging, independent security review and commercial operation remain unverified. Sales feeds are disconnected. The twenty ideas in docs/disabled-capabilities.json are planning entries only.
+- Before migration, stop writes and make a consistent whole-database backup with the SQLite backup API. Test the backup in an isolated directory with the previous code and confirm publication IDs. On failure, keep the new database separately, revert code and point DB_PATH to the verified previous copy. Reconcile intervening changes before allowing writes. Do not run demo reset scripts on a customer database.
+
+## 19 December 2026 · local login and shared backend follow-up
+
+- `/login` has a white 45/55 split layout, a single pharmacy photograph on desktop, and a compact form on mobile. The configured store mark/name and English/Hindi switch come from existing components. A disabled Google design preview is available only on `/login?preview=providers` in local demo mode; live Google appears only when credentials are configured. Facebook and OTP are not enabled.
+- The existing owner, staff, public API, SQLite/D1 schema, draft, publication and import flow were reused. Owners now have Save Draft and Save & Publish in the medicine editor. The public storefront refreshes on focus and at 60-second intervals. Inventory create/edit activity records before/after details. Staff creation, permission changes and removal use owner-scoped endpoints; permission changes end existing staff sessions. Migration 0007 adds a platform-administrator flag; explicit owner memberships bound its pharmacy access.
+- Operator commands `admin:authorize` and `account:reset` work on a disposable local SQLite database. They print one-time passwords only to the operator and were not run on a production database.
+- Source checks: lint and typecheck passed; 82 unit/integration tests passed, including a SQLite close/reopen publication check. Production build passed. Built-app browser suite: 14 passed, including the owner one-click publication flow. Login checked at 360, 390, 768, and 1440 px with no overflow; local Google preview stayed disabled; Hindi toggle passed. Staff management checked at 390 px.
+- The full setup and remaining dependencies are in `docs/LOCAL_HANDOVER.md`. No push or deployment in this follow-up.
+
+## 19 December 2026 · local admin workspace
+
+- Added a dedicated `/admin` console and an admin sign-in entry at `/login?workspace=admin`. Email sign-in and configured Google sign-in route admins to the console; pharmacy owners and staff remain in their existing dashboard.
+- The console reads real draft, review and publication counts from an authenticated admin-only endpoint. It lists only pharmacies with an explicit active owner membership. Switching to a pharmacy issues a scoped session and opens the existing working dashboard, where the admin can edit stock, publish medicines and manage staff.
+- Added a fictional local demo administrator to seed data and a `demo:admin` command for non-destructive setup in an existing demo database. Demo credentials are in the local README, never on customer-facing pages, and demo accounts remain refused in production mode.
+- Checked the local preview at 390 and 1440 px with no horizontal overflow. Screenshots are in the task workspace under `outputs/admin-redesign/`. Typecheck, lint, build and 82 unit/integration tests passed. Built-app browser suite: 15 passed, including admin sign-in, pharmacy switching and public publication. `git diff --check` passed. No push or deployment.

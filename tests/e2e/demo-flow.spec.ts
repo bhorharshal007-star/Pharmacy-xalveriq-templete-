@@ -6,12 +6,13 @@ const SHOTS = resolve('docs/testing/screenshots');
 mkdirSync(SHOTS, { recursive: true });
 const OWNER = { email: 'owner@demo.local', password: 'DemoOwner#2026' }; // local demo seed only
 const STAFF = { email: 'staff@demo.local', password: 'DemoStaff#2026' };
+const ADMIN = { email: 'admin@demo.local', password: 'DemoAdmin#2026' };
 
 async function login(page: Page, who: { email: string; password: string }) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(who.email);
   await page.getByLabel('Password').fill(who.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 }
 
@@ -19,9 +20,9 @@ test.describe.configure({ mode: 'serial' });
 
 test('public search, filters and language switch', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Find your medicines at your local pharmacy.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check medicine availability before you visit.' })).toBeVisible();
   await expect(page.getByText(/fictional store/i).first()).toBeVisible();
-  await page.getByPlaceholder('e.g. Paracetamol 500').fill('paracetamol');
+  await page.locator('#home-q').fill('paracetamol');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page).toHaveURL(/\/medicines\?q=paracetamol/);
   await expect(page.getByText(/\d+ results/)).toBeVisible();
@@ -116,7 +117,9 @@ test('owner: import, publish, rollback, QR, logout', async ({ page }) => {
 
   await page.goto('/dashboard/history');
   await page.getByRole('button', { name: 'Publish to public website' }).click();
-  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByRole('button', { name: 'Confirm', exact: true })).toBeVisible();
+  await page.screenshot({path: SHOTS + '/approval.png', animations: 'disabled'});
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByText(/Published version \d+/)).toBeVisible();
   const after = await page.request.get('/api/public/pharmacy/sharma-medical-store-demo/inventory?q=rabeprazole');
   expect((await after.json()).total).toBe(1);
@@ -124,7 +127,7 @@ test('owner: import, publish, rollback, QR, logout', async ({ page }) => {
 
   // Rollback to the previous version
   await page.getByRole('button', { name: 'Restore this version' }).first().click();
-  await page.getByRole('button', { name: 'Confirm' }).click();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByText(/is public again/)).toBeVisible();
   const rolled = await page.request.get('/api/public/pharmacy/sharma-medical-store-demo/inventory?q=rabeprazole');
   expect((await rolled.json()).total).toBe(0);
@@ -153,6 +156,67 @@ test('wrong password is rejected without revealing which field', async ({ page }
   await page.goto('/login');
   await page.getByLabel('Email').fill(OWNER.email);
   await page.getByLabel('Password').fill('not-the-password');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByText('Email or password is incorrect')).toBeVisible();
+});
+
+test('staff prepares a medicine and the approved selling price appears in the storefront', async ({page}) => {
+  await login(page, STAFF);
+  await page.goto('/dashboard/inventory/new');
+  await page.locator('#it-name').fill('Store workflow sample');
+  await page.locator('#it-comp').fill('Sample ingredient');
+  await page.locator('#it-pack').fill('10 tablets');
+  await page.locator('#it-selling').fill('22.50');
+  await page.getByRole('button', {name:'Save Draft', exact:true}).click();
+  await expect(page.locator('#it-name')).toHaveCount(0);
+  await page.getByRole('button',{name:'Log out'}).click();
+  await page.goto('/medicines?q=Store+workflow+sample');
+  await expect(page.locator('tbody tr')).toHaveCount(0);
+  await login(page, OWNER);
+  await page.goto('/dashboard/history');
+  await page.getByRole('button',{name:'Publish to public website'}).click();
+  await page.getByRole('button',{name:'Confirm',exact:true}).click();
+  await expect(page.getByText(/Published version \d+/)).toBeVisible();
+  await page.getByRole('button',{name:'Log out'}).click();
+  await page.goto('/medicines?q=Store+workflow+sample');
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('tbody')).toContainText('Sample ingredient');
+  await expect(page.locator('tbody')).toContainText('22.50');
+});
+
+test('owner saves and publishes a medicine in one action', async ({page}) => {
+  await login(page, OWNER);
+  await page.goto('/dashboard/inventory/new');
+  await page.locator('#it-name').fill('One click publication sample');
+  await page.locator('#it-comp').fill('Fictional test ingredient');
+  await page.locator('#it-qty').fill('8');
+  await page.getByRole('button',{name:'Save & Publish'}).click();
+  await expect(page.getByText('Published to website')).toBeVisible();
+  await page.goto('/medicines?q=One+click+publication+sample');
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('tbody')).toContainText('Fictional test ingredient');
+});
+
+test('administrator signs in, sees only assigned stores and publishes to one store', async ({page}) => {
+  await page.goto('/login?workspace=admin');
+  await expect(page.getByText('Xalveriq administration')).toBeVisible();
+  await page.getByLabel('Email').fill(ADMIN.email);
+  await page.getByLabel('Password').fill(ADMIN.password);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole('heading',{name:'Pharmacy operations'})).toBeVisible();
+  await expect(page.locator('.admin-store')).toHaveCount(2);
+  await expect(page.getByText('isolation-fixture-store')).toHaveCount(0);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
+  await page.setViewportSize({width:1280,height:800});
+  await page.locator('.admin-store').filter({hasText:'Sharma Medical Store'}).getByRole('button',{name:'Manage pharmacy'}).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/dashboard/inventory/new');
+  await page.locator('#it-name').fill('Administrator publication sample');
+  await page.locator('#it-comp').fill('Fictional admin ingredient');
+  await page.getByRole('button',{name:'Save & Publish'}).click();
+  await expect(page.getByText('Published to website')).toBeVisible();
+  await page.goto('/medicines?q=Administrator+publication+sample');
+  await expect(page.locator('tbody tr')).toHaveCount(1);
 });

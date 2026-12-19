@@ -45,7 +45,7 @@ export const securityHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
   const cfg = c.get('config');
   if (cfg?.mode === 'production') h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   if (cfg && cfg.mode !== 'production') h.set('X-Robots-Tag', 'noindex, nofollow');
-  if (c.req.path.startsWith('/api/owner') || c.req.path.startsWith('/api/auth')) h.set('Cache-Control', 'no-store');
+  if (c.req.path.startsWith('/api/owner') || c.req.path.startsWith('/api/admin') || c.req.path.startsWith('/api/auth')) h.set('Cache-Control', 'no-store');
 };
 
 /** Loads the session from the opaque cookie. Never trusts client-supplied store identifiers. */
@@ -66,6 +66,7 @@ export const sessionMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
       email: string;
       display_name: string;
       is_demo: number;
+      platform_admin: number;
       disabled: number;
       role: 'owner' | 'staff' | null;
       permissions: string | null;
@@ -73,7 +74,7 @@ export const sessionMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
       status: string;
     }>(
       `SELECT s.id, s.user_id, s.pharmacy_id, s.csrf_token, s.last_seen_at, s.expires_at,
-              u.email, u.display_name, u.is_demo, u.disabled, m.role, m.permissions, p.slug, p.status
+              u.email, u.display_name, u.is_demo, u.platform_admin, u.disabled, m.role, m.permissions, p.slug, p.status
          FROM sessions s
          JOIN users u ON u.id = s.user_id
          JOIN pharmacies p ON p.id = s.pharmacy_id
@@ -96,7 +97,7 @@ export const sessionMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
       if (now.getTime() - Date.parse(row.last_seen_at) > 60_000)
         await db.run('UPDATE sessions SET last_seen_at = ? WHERE id = ?', [nowIso(now), row.id]);
       const perms: Permission[] =
-        row.role === 'owner' ? ['inventory_edit', 'import', 'publish', 'profile_edit', 'export'] : safeJsonArray(row.permissions);
+        row.role === 'owner' ? ['inventory_edit', 'import', 'publish', 'profile_edit', 'export'] : safeJsonArray(row.permissions).filter(p=>p !== 'publish');
       const info: SessionInfo = {
         sessionId: row.id,
         userId: row.user_id,
@@ -105,7 +106,7 @@ export const sessionMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
         isDemo: !!row.is_demo,
         pharmacyId: row.pharmacy_id,
         slug: row.slug,
-        role: row.role!,
+        role: row.platform_admin && row.role === 'owner' ? 'admin' : row.role!,
         permissions: perms,
         csrfToken: row.csrf_token,
         expiresAt: row.expires_at,

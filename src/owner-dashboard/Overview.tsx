@@ -1,9 +1,14 @@
+import { api } from '../lib/api.ts';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n/i18n.tsx';
 import { formatDateTime } from '../lib/format.ts';
 import { LoadState, PageTitle, useLoad } from './ui.tsx';
 
 interface Overview {
+  services?:{id:string;status:string;category:string;requested_at:string}[];
+  invalidRows:number|null;
+  reviewedAt:string|null;
+  account?: {plan:string;kind:string;managed:boolean;analytics:string|null};
   counts: { active: number; archived: number; inStock: number; lowStock: number; outOfStock: number; unknown: number };
   draft: { revision: number; added: number; changed: number; removed: number; hasChanges: boolean };
   lastPublication: { version: number; publishedAt: string; itemCount: number; action: string; by: string | null } | null;
@@ -16,6 +21,10 @@ interface Overview {
 export function OverviewPage() {
   const { t, lang } = useI18n();
   const { data, error, loading, reload } = useLoad<Overview>('/api/owner/overview');
+  async function request(json:object) {
+    try {await api('/api/owner/service-request',{method:'POST',json}); await reload();}
+    catch { window.alert('Request could not be saved. Refresh and try again.'); }
+  }
   return (
     <>
       <PageTitle title={t('ov.title')} />
@@ -28,6 +37,22 @@ export function OverviewPage() {
               <Link to="/dashboard/import">{t('dash.import')}</Link>
             </div>
           )}
+          {data.account && <div className="notice">
+            <strong style={{textTransform:'capitalize'}}>{data.account.plan} · {data.account.kind ?? 'Existing store'}</strong>
+            <p><strong>{t('ov.revenue')}</strong> · {t('ov.salesMissing')}</p>
+            <p>{t('ov.netSales')}</p>
+            {data.account.analytics && <p>Recent activity · {data.recentActivity.length} events in the latest 10 entries
+              {data.account.analytics==='advanced' && ' · '+data.recentActivity.filter(a=>a.action.startsWith('inventory.')).length+' inventory events'}</p>}
+          </div>}
+          {data.invalidRows!==null && <p>Rows needing attention in the latest import · {data.invalidRows}</p>}
+          {data.reviewedAt && <p>Stock reviewed without changes · {formatDateTime(data.reviewedAt,lang)}</p>}
+          {data.services && <section className="card stack"><h2>Managed edits</h2>
+            <p>Request assistance here. Publishing requires a separate owner review.</p>
+            <div className="row">{['stock','details'].map(category=><button className="btn" key={category} onClick={()=>request({category})}>Request {category} update</button>)}</div>
+            {data.services.map(row=><div className="row" key={row.id}>{formatDateTime(row.requested_at,lang)} · {row.category} · {row.status}
+              {row.status==='requested' && <><button className="btn" onClick={()=>request({id:row.id,status:'approved'})}>Approve request</button>
+              <button className="btn" onClick={()=>request({id:row.id,status:'cancelled'})}>Cancel</button></>}</div>)}
+          </section>}
           <div className="stats">
             {(
               [

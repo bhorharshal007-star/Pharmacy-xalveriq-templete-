@@ -40,9 +40,9 @@ export const availabilitySql = (thresholdParam = '?') =>
 export function normaliseSku(s: string): string {
   return s.trim().replace(/\s+/g, '-').toUpperCase();
 }
-/** Stable identity when no SKU is supplied: name + strength + pack (different strengths/packs never collapse). */
-export async function autoSku(name: string, strength: string | null, pack: string | null): Promise<string> {
-  const key = [name, strength ?? '', pack ?? ''].map((p) => asciiLower(p).replace(/\s+/g, ' ').trim()).join('|');
+/** Stable identity when no SKU is supplied: name + strength + pack + manufacturer + form (different strengths/packs never collapse). */
+export async function autoSku(name: string, strength: string | null, pack: string | null, manufacturer?: string | null, form?: string | null): Promise<string> {
+  const key = [name, strength ?? '', pack ?? '', ...(manufacturer || form ? [manufacturer ?? '', form ?? ''] : [])].map((p) => asciiLower(p).replace(/\s+/g, ' ').trim()).join('|');
   return 'AUTO-' + (await sha256Hex(key)).slice(0, 12).toUpperCase();
 }
 
@@ -67,6 +67,7 @@ export const itemInputSchema = z
     manufacturer: optText(120),
     quantity: z.number().int('Quantity must be a whole number').min(0, 'Quantity cannot be negative').max(MAX_QUANTITY).nullable().optional(),
     availability: z.enum(AVAILABILITY).optional().nullable(),
+    selling_paise: z.number().int().min(0).max(MAX_MRP_PAISE).nullable().optional(),
     mrp_paise: z.number().int().min(0, 'Price cannot be negative').max(MAX_MRP_PAISE).nullable().optional(),
   })
   .strict();

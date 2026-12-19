@@ -1,0 +1,102 @@
+[
+  {
+    "id": "expiry",
+    "name": "Expiry and supplier returns",
+    "enabled": false
+  },
+  {
+    "id": "rack",
+    "name": "Medicine rack locator",
+    "enabled": false
+  },
+  {
+    "id": "replenishment",
+    "name": "Replenishment",
+    "enabled": false
+  },
+  {
+    "id": "barcode",
+    "name": "Barcode stock count",
+    "enabled": false
+  },
+  {
+    "id": "supplier",
+    "name": "Supplier comparison",
+    "enabled": false
+  },
+  {
+    "id": "slow",
+    "name": "Slow-moving stock",
+    "enabled": false
+  },
+  {
+    "id": "safety",
+    "name": "Batch safety notices",
+    "enabled": false
+  },
+  {
+    "id": "invoice",
+    "name": "Invoice extraction",
+    "enabled": false
+  },
+  {
+    "id": "appointments",
+    "name": "Appointments",
+    "enabled": false
+  },
+  {
+    "id": "queue",
+    "name": "Queue tokens",
+    "enabled": false
+  },
+  {
+    "id": "department",
+    "name": "Department inventory",
+    "enabled": false
+  },
+  {
+    "id": "ward",
+    "name": "Ward requests",
+    "enabled": false
+  },
+  {
+    "id": "beds",
+    "name": "Bed status",
+    "enabled": false
+  },
+  {
+    "id": "ambulance",
+    "name": "Ambulance requests",
+    "enabled": false
+  },
+  {
+    "id": "hospital-system",
+    "name": "Hospital system connector",
+    "enabled": false
+  },
+  {
+    "id": "whatsapp",
+    "name": "WhatsApp workflows",
+    "enabled": false
+  },
+  {
+    "id": "sheets",
+    "name": "Sheets or Excel Online",
+    "enabled": false
+  },
+  {
+    "id": "billing",
+    "name": "Billing software connector",
+    "enabled": false
+  },
+  {
+    "id": "delivery",
+    "name": "Delivery tools",
+    "enabled": false
+  },
+  {
+    "id": "optimisation",
+    "name": "Branch stock optimisation",
+    "enabled": false
+  }
+]

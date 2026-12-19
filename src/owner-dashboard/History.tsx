@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n/i18n.tsx';
 import { api, ApiFailure, errorText } from '../lib/api.ts';
-import { formatDateTime } from '../lib/format.ts';
+import { formatDateTime, toPaise, rupees } from '../lib/format.ts';
 import { StatusChip } from '../public-site/MedicineSearch.tsx';
 import { can, LoadState, Message, PageTitle, useConfirm, useLoad, useSession } from './ui.tsx';
 
 interface Draft {
+  prices?:{sku:string;name:string;pack:string;strength:string;manufacturer:string;ptr:number|null;ptc:number|null;oldPtr:number|null;oldPtc:number|null;basis:string;effective:string}[];
   draftRevision: number;
   currentPublicationId: string | null;
   activeCount: number;
@@ -73,6 +74,29 @@ export default function HistoryPage() {
       <section className="card stack">
         <h2>{t('pub.draftTitle')}</h2>
         <LoadState loading={draft.loading && !d} error={draft.error} onRetry={draft.reload} />
+        {d?.prices && <details><summary>Review counter prices ({d.prices.length})</summary>
+          {d.prices.map(i=><form className="card stack" key={i.sku+'-'+d.draftRevision} onSubmit={async e=>{
+            e.preventDefault();
+            const fd=new FormData(e.currentTarget);
+            const ptr=toPaise(String(fd.get('ptr'))),ptc=toPaise(String(fd.get('ptc')));
+            if(typeof ptr!=='number'||typeof ptc!=='number') {setMsg({kind:'error',text:'Enter valid rupee amounts.'});return;}
+            try{await api('/api/owner/disclosure-price',{method:'PUT',json:{sku:i.sku,ptr,ptc,basis:fd.get('basis'),effective:fd.get('effective'),revision:d.draftRevision}});await refresh();setMsg({kind:'ok',text:'Saved privately. Review and publish to share.'});}
+            catch(e){setMsg({kind:'error',text:errorText(e,t)});}
+          }}>
+            <strong>{i.name} · {i.strength} · {i.manufacturer} · {i.pack}</strong>
+            <p>Published PTR / PTC (₹) · {rupees(i.oldPtr)} / {rupees(i.oldPtc)}</p>
+            <div className="row">{(['ptr','ptc'] as const).map(k=><label key={k}>{k.toUpperCase()} (₹)<input type="number" min="0" step=".01" name={k} required defaultValue={i[k]===null?'':i[k]/100}/></label>)}
+            <label>Basis<select name="basis" defaultValue={i.basis??'pack'}><option value="pack">Pack</option><option value="unit">Unit</option></select></label>
+            <label>Effective date<input type="date" required name="effective" defaultValue={i.effective??''}/></label></div>
+            <button className="btn">Save price draft</button>
+          </form>)}</details>}
+        {d && !d.hasChanges && d.currentPublicationId && canPublish && <button className="btn" disabled={busy} onClick={async()=>{
+          if(!await confirm('Confirm you have checked the published stock and it is unchanged?'))return;
+          setBusy(true);
+          try{await api('/api/owner/review',{method:'POST',json:{publication:d.currentPublicationId,revision:d.draftRevision,confirm:true}});setMsg({kind:'ok',text:'Stock review recorded. Publication unchanged.'});}
+          catch(e){setMsg({kind:'error',text:errorText(e,t)});}
+          finally{setBusy(false);void refresh();}
+        }}>Confirm unchanged stock</button>}
         {d && !d.hasChanges && <p>{t('pub.none')}</p>}
         {d && d.hasChanges && (
           <>

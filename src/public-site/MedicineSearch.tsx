@@ -14,7 +14,9 @@ interface Item {
   pack: string | null;
   form: string | null;
   manufacturer: string | null;
+  disclosure?: {ptr:number;ptc:number;basis:string;effective:string};
   availability: string;
+  selling_paise: number | null;
   mrp_paise: number | null;
 }
 interface Result {
@@ -82,10 +84,12 @@ export function MedicinesPage() {
   return (
     <>
     <PageHeader title={t('med.title')} lead={t('med.lead')}>
+      {store.counter && <p className="counter">{store.counter}</p>}
       <p className="small muted updated-line">
         {store.publication ? t('med.lastUpdated', { date: formatDateTime(store.publication.publishedAt, lang), tz: t('common.ist') }) : t('med.emptyAll')}
         {store.profile.is_demo && <span className="sample-note"> · {t('avail.sample')}</span>}
       </p>
+      {store.reviewDue && Date.parse(store.reviewDue) < Date.now() && <strong className="late">{t('med.stale')}</strong>}
     </PageHeader>
     <div className="container section page-body">
       <form
@@ -95,7 +99,7 @@ export function MedicinesPage() {
           update({ q: draft.trim() });
         }}
       >
-        <label htmlFor={`${ids}-q`} className="visually-hidden">
+        <label htmlFor={`${ids}-q`} className="query-label">
           {t('med.searchLabel')}
         </label>
         <div className="search-box search-lg">
@@ -169,13 +173,15 @@ export function MedicinesPage() {
               <thead>
                 <tr>
                   <th scope="col">{t('med.colName')}</th>
-                  <th scope="col">{t('med.colStrength')}</th>
-                  <th scope="col">{t('med.colPack')}</th>
                   <th scope="col">{t('med.colManufacturer')}</th>
+                    <th scope="col">{t('med.colStrength')}</th>
+                  <th scope="col">{t('med.colPack')}</th>
+
                   <th scope="col">{t('med.colStatus')}</th>
+                  {store.counter && <th scope="col">PTR / PTC (₹)</th>}
                   {showPrices && (
                     <th scope="col" className="num">
-                      {t('med.colMrp')}
+                      {t('med.prices')}
                     </th>
                   )}
                 </tr>
@@ -185,18 +191,24 @@ export function MedicinesPage() {
                   <tr key={`${i.name}-${i.strength}-${i.pack}-${n}`}>
                     <td>
                       <span className="med-name">{i.name}</span>
-                      {i.composition && <span className="sub">{i.composition}</span>}
+                      <span className="sub composition"><b>{t('med.ingredient')}</b> {i.composition || '—'}</span>
                       {i.form && <span className="sub">{i.form}</span>}
                     </td>
+                    <td data-label={t('med.colManufacturer')}>{i.manufacturer ?? '—'}</td>
                     <td data-label={t('med.colStrength')}>{i.strength ?? '—'}</td>
                     <td data-label={t('med.colPack')}>{i.pack ?? '—'}</td>
-                    <td data-label={t('med.colManufacturer')}>{i.manufacturer ?? '—'}</td>
+
                     <td className="status-cell">
                       <StatusChip value={i.availability} />
                     </td>
+                    {store.counter && <td className="price-basis" data-label="PTR / PTC (₹)">
+                      {i.disclosure ? <>{rupees(i.disclosure.ptr)} / {rupees(i.disclosure.ptc)}
+                        <span className="sub">Per {i.disclosure.basis} · {i.disclosure.effective}</span></> : '—'}
+                    </td>}
                     {showPrices && (
-                      <td className="num" data-label={t('med.colMrp')}>
-                        {rupees(i.mrp_paise)}
+                      <td className="num" data-label={t('med.prices')}>
+                        <span className="pack-price">{t('med.colMrp')} <b>{rupees(i.mrp_paise)}</b></span>
+                        <span className="pack-price">{t('med.sale')} <b>{rupees(i.disclosure?.basis === 'pack' ? i.disclosure.ptc : i.selling_paise)}</b></span>
                       </td>
                     )}
                   </tr>

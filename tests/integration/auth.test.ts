@@ -3,6 +3,16 @@ import { setup } from '../helpers.ts';
 import { DEMO_USERS } from '../../scripts/lib/seed-demo.ts';
 
 describe('authentication and sessions', () => {
+  it('makes persistence optional without changing the session lifetime', async () => {
+    const t = await setup();
+    const transient = await t.req('/api/auth/login', { method: 'POST', body: JSON.stringify({ ...DEMO_USERS.owner, remember: false }) });
+    expect(transient.status).toBe(200);
+    expect(transient.headers.get('set-cookie')).not.toMatch(/Max-Age=/i);
+    const persistent = await t.req('/api/auth/login', { method: 'POST', body: JSON.stringify({ ...DEMO_USERS.owner, remember: true }) });
+    expect(persistent.status).toBe(200);
+    expect(persistent.headers.get('set-cookie')).toMatch(/Max-Age=/i);
+  });
+
   it('logs in, reports session, sets hardened cookie, logs out', async () => {
     const t = await setup();
     const res = await t.req('/api/auth/login', { method: 'POST', body: JSON.stringify(DEMO_USERS.owner) });

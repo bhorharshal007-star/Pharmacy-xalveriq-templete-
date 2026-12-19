@@ -274,7 +274,7 @@ export async function validateRows(
       errors.push(...rowErrors);
       continue;
     }
-    const sku = rawSku ? normaliseSku(rawSku) : await autoSku(name, strength, pack);
+    const sku = rawSku ? normaliseSku(rawSku) : await autoSku(name, strength, pack, manufacturer, form);
     candidates.push({
       rowNumber: row.rowNumber,
       sku,

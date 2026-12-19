@@ -9,6 +9,7 @@ import { requirePermission } from '../middleware/security.ts';
 import { currentPublication, getPharmacyById, parseSections, safeJson, SECTION_KEYS } from '../services/pharmacy.ts';
 import { mediaUrl, orphanCleanup } from '../services/media.ts';
 import { activityStmt } from '../services/activity.ts';
+import { lastReview, policy, planVersion } from '../services/policy.ts';
 import { draftDiff } from '../services/publish.ts';
 import { availabilitySql } from '../services/inventory.ts';
 import { formatPaise, toCsv } from '../lib/text.ts';
@@ -57,7 +58,10 @@ storeRoutes.get('/overview', async (c) => {
   );
   const interval = rem?.interval_days ?? 7;
   const now = c.get('now')();
-  const nextDue = pub ? addDays(new Date(pub.created_at), interval) : null;
+  const reviewedAt = await lastReview(db,s.pharmacyId,pub?.id ?? null);
+  const rule = await policy(db,s.pharmacyId);
+  const latest = await db.first<{counts_json:string}>('SELECT counts_json FROM inventory_imports WHERE pharmacy_id=? ORDER BY created_at DESC LIMIT 1',[s.pharmacyId]);
+  const nextDue = pub ? addDays(new Date(reviewedAt ?? pub.created_at), interval) : null;
   const daysRemaining = nextDue ? Math.ceil((nextDue.getTime() - now.getTime()) / 86_400_000) : null;
   const diff = await draftDiff(db, s.pharmacyId, p.current_publication_id, 5);
   const checklist = await db.all<{ status: string }>('SELECT status FROM disclosure_items WHERE pharmacy_id = ?', [s.pharmacyId]);
@@ -68,6 +72,11 @@ storeRoutes.get('/overview', async (c) => {
   );
   return c.json({
     store: { slug: p.slug },
+    services: rule?.managed && s.role!=='staff' ? await db.all('SELECT id,category,requested_at,status,decided_at FROM service_requests WHERE pharmacy_id=? ORDER BY requested_at DESC LIMIT 20',[s.pharmacyId]) : undefined,
+    reviewedAt,
+    invalidRows: latest ? JSON.parse(latest.counts_json).invalidRows : null,
+    account: s.role!=='staff' ? { plan:rule?.plan_id ?? 'legacy', kind:rule?.kind, version:planVersion,
+      managed:!!rule?.managed, remindersActive:false, analytics:rule?.plan_id==='enterprise'?'advanced':rule?.plan_id==='professional'?'basic':null } : undefined,
     counts: {
       active: counts?.active ?? 0,
       archived: counts?.archived ?? 0,
@@ -105,7 +114,7 @@ const url = z
   .refine((u) => /^https?:\/\//i.test(u), 'Only http(s) links are allowed');
 const opt = (max: number) => z.string().trim().max(max).nullable().optional();
 const hoursSchema = z
-  .array(z.object({ days: z.string().trim().min(1).max(60), open: z.string().regex(/^\d{2}:\d{2}$/), close: z.string().regex(/^\d{2}:\d{2}$/), note: z.string().max(80).optional() }).strict())
+  .array(z.object({ days: z.string().trim().min(1).max(60), open: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/), close: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/), note: z.string().max(80).optional() }).strict())
   .max(14);
 const profileSchema = z
   .object({
@@ -352,7 +361,7 @@ storeRoutes.get('/reminder.ics', async (c) => {
   const pub = await currentPublication(db, s.pharmacyId);
   const rem = await db.first<{ interval_days: number }>('SELECT interval_days FROM reminder_settings WHERE pharmacy_id = ?', [s.pharmacyId]);
   const now = c.get('now')();
-  const due = pub ? addDays(new Date(pub.created_at), rem?.interval_days ?? 7) : now;
+  const due = pub ? addDays(new Date(await lastReview(db,s.pharmacyId,pub.id) ?? pub.created_at), rem?.interval_days ?? 7) : now;
   const start = due < now ? now : due;
   const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const ics = [
@@ -389,13 +398,13 @@ storeRoutes.get('/settings', async (c) => {
     );
   return c.json({
     settings: { show_prices: !!p.show_prices, low_stock_threshold: p.low_stock_threshold, slug: p.slug },
-    members: s.role === 'owner' ? members : [],
+    members: s.role !== 'staff' ? members : [],
     mode: c.get('config').mode,
   });
 });
 storeRoutes.patch('/settings', async (c) => {
   const s = c.get('session')!;
-  if (s.role !== 'owner') throw new ApiError(403, 'forbidden', 'Only the owner can change settings');
+  if (s.role === 'staff') throw new ApiError(403, 'forbidden', 'Only the owner or authorised administrator can change settings');
   const parsed = settingsSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) throw zodToApiError(parsed.error);
   const d = parsed.data;
@@ -484,7 +493,7 @@ storeRoutes.get('/export/import-errors/:id', async (c) => {
 /** Owner data backup (JSON) for this store only. Excludes password hashes and sessions. */
 storeRoutes.get('/export/backup.json', async (c) => {
   const s = c.get('session')!;
-  if (s.role !== 'owner') throw new ApiError(403, 'forbidden', 'Only the owner can download a full backup');
+  if (s.role === 'staff') throw new ApiError(403, 'forbidden', 'Only the owner or authorised administrator can download a full backup');
   const db = c.get('db');
   const P = [s.pharmacyId];
   const data = {
@@ -504,4 +513,20 @@ storeRoutes.get('/export/backup.json', async (c) => {
   await db.batch([activityStmt(s.pharmacyId, s.userId, 'backup.downloaded', {}, data.exportedAt)]);
   c.header('Content-Disposition', `attachment; filename="backup-${s.slug}.json"`);
   return c.json(data);
+});
+
+// Fixed category only. Support cannot upload a patient document, change a plan or publish.
+storeRoutes.post('/service-request', async c=>{
+  const s=requirePermission(c,'publish');
+  const db=c.get('db');
+  if(s.role==='staff'||!(await policy(db,s.pharmacyId))?.managed) throw new ApiError(403,'forbidden','Service is not configured');
+  const v=z.union([z.object({category:z.enum(['stock','details'])}).strict(),z.object({id:z.string(),status:z.enum(['approved','cancelled'])}).strict()]).safeParse(await c.req.json().catch(()=>null));
+  if(!v.success) throw zodToApiError(v.error);
+  const at=nowIso(c.get('now')());
+  if('category' in v.data) await db.run("INSERT INTO service_requests(id,pharmacy_id,category,requested_at,status) VALUES(?,?,?,?,'requested')",[newId(),s.pharmacyId,v.data.category,at]);
+  else {
+    const result=await db.run("UPDATE service_requests SET status=?,decided_at=?,approved_by=? WHERE id=? AND pharmacy_id=? AND status='requested'",[v.data.status,at,s.userId,v.data.id,s.pharmacyId]);
+    if(!result.changes) throw notFound('Request');
+  }
+  return c.json({ok:true});
 });

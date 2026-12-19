@@ -1,9 +1,10 @@
+import { verifyPrices } from './policy.ts';
 import type { Db, Stmt } from '../lib/db.ts';
 import { ApiError } from '../lib/http.ts';
 import { newId } from '../lib/crypto.ts';
 import { activityStmt } from './activity.ts';
 
-const COMPARE = ['name', 'composition', 'strength', 'pack', 'form', 'manufacturer', 'availability', 'mrp_paise'] as const;
+const COMPARE = ['name', 'composition', 'strength', 'pack', 'form', 'manufacturer', 'availability', 'selling_paise', 'mrp_paise'] as const;
 
 /** Difference between the private working inventory (draft) and the currently published snapshot. */
 export async function draftDiff(db: Db, pharmacyId: string, publicationId: string | null, sampleLimit = 50) {
@@ -31,9 +32,14 @@ export async function draftDiff(db: Db, pharmacyId: string, publicationId: strin
       ORDER BY i.name`,
     [pub, pharmacyId],
   );
+  const priceChanges=await db.first<{n:number}>(`SELECT count(*) n FROM disclosure_drafts d
+    JOIN inventory_items i ON i.sku=d.sku AND i.pharmacy_id=d.pharmacy_id AND i.active=1
+    JOIN store_policy r ON r.pharmacy_id=i.pharmacy_id AND r.require_prices=1
+    LEFT JOIN disclosure_snapshots s ON s.publication_id=? AND d.sku=s.sku
+    WHERE d.pharmacy_id=? AND (d.ptr IS NOT s.ptr OR d.ptc IS NOT s.ptc OR d.basis IS NOT s.basis OR d.effective IS NOT s.effective)`,[pub,pharmacyId]);
   return {
     counts: { added: added.length, removed: removed.length, changed: changed.length },
-    hasChanges: added.length + removed.length + changed.length > 0,
+    hasChanges: added.length + removed.length + changed.length + (priceChanges?.n ?? 0) > 0,
     added: added.slice(0, sampleLimit),
     removed: removed.slice(0, sampleLimit),
     changed: changed.slice(0, sampleLimit),
@@ -55,10 +61,11 @@ function isGuardFailure(e: unknown): boolean {
 
 export async function publishDraft(
   db: Db,
-  opts: { pharmacyId: string; userId: string; expectedRevision: number; expectedPublicationId: string | null; note: string | null; at: string },
+  opts: { pharmacyId: string; userId: string | null; expectedRevision: number; expectedPublicationId: string | null; note: string | null; at: string },
 ): Promise<string> {
   const id = newId();
   const { pharmacyId, at } = opts;
+  const scope = await verifyPrices(db, pharmacyId);
   try {
     await db.batch([
       guardStmt(pharmacyId, opts.expectedRevision, opts.expectedPublicationId),
@@ -70,12 +77,16 @@ export async function publishDraft(
         params: [id, pharmacyId, opts.expectedRevision, pharmacyId, opts.note, opts.userId, at, pharmacyId],
       },
       {
-        sql: `INSERT INTO published_inventory_items (publication_id, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, mrp_paise, search_text)
-              SELECT ?, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, mrp_paise, search_text
+        sql: `INSERT INTO published_inventory_items (publication_id, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text)
+              SELECT ?, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text
                 FROM inventory_items WHERE pharmacy_id = ? AND active = 1`,
         params: [id, pharmacyId],
       },
       { sql: 'UPDATE pharmacies SET current_publication_id = ?, updated_at = ? WHERE id = ?', params: [id, at, pharmacyId] },
+      ...(scope ? [{
+        sql: 'INSERT INTO disclosure_snapshots SELECT ?,d.sku,d.ptr,d.ptc,d.basis,d.effective,? FROM disclosure_drafts d JOIN inventory_items i ON d.pharmacy_id=i.pharmacy_id AND d.sku=i.sku WHERE i.pharmacy_id=? AND i.active=1',
+        params:[id,scope.counter,pharmacyId]
+      }] : []),
       activityStmt(pharmacyId, opts.userId, 'inventory.published', { publicationId: id, note: opts.note }, at),
     ]);
   } catch (e) {
@@ -98,6 +109,7 @@ export async function restorePublication(
   if (src.id === opts.expectedPublicationId) throw new ApiError(400, 'already_current', 'This version is already public');
   const id = newId();
   const { pharmacyId, at } = opts;
+  await verifyPrices(db, pharmacyId, src.id);
   try {
     await db.batch([
       guardStmt(pharmacyId, null, opts.expectedPublicationId),
@@ -108,12 +120,13 @@ export async function restorePublication(
         params: [id, pharmacyId, pharmacyId, src.id, src.item_count, `Restored version ${src.version_no}`, opts.userId, at, pharmacyId],
       },
       {
-        sql: `INSERT INTO published_inventory_items (publication_id, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, mrp_paise, search_text)
-              SELECT ?, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, mrp_paise, search_text
+        sql: `INSERT INTO published_inventory_items (publication_id, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text)
+              SELECT ?, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text
                 FROM published_inventory_items WHERE publication_id = ? AND pharmacy_id = ?`,
         params: [id, src.id, pharmacyId],
       },
       { sql: 'UPDATE pharmacies SET current_publication_id = ?, updated_at = ? WHERE id = ?', params: [id, at, pharmacyId] },
+      {sql:'INSERT INTO disclosure_snapshots SELECT ?,sku,ptr,ptc,basis,effective,counter FROM disclosure_snapshots WHERE publication_id=?',params:[id,src.id]},
       activityStmt(pharmacyId, opts.userId, 'inventory.restored', { publicationId: id, restoredFrom: src.id, version: src.version_no }, at),
     ]);
   } catch (e) {

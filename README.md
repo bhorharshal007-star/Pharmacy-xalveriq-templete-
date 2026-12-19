@@ -41,8 +41,11 @@ npm run dev
 | Owner | `owner@demo.local` | `DemoOwner#2026` |
 | Staff (edit + import, cannot publish) | `staff@demo.local` | `DemoStaff#2026` |
 | Owner of isolation fixture store B | `owner-b@demo.local` | `DemoOwnerB#2026` |
+| Xalveriq administrator (fictional local demo) | `admin@demo.local` | `DemoAdmin#2026` |
 
 Demo accounts are flagged `is_demo` and are **refused when `APP_MODE=production`**. `db:seed` and `db:reset` also refuse to run outside demo mode.
+
+An existing fictional demo database can receive the administrator account without a reset using `npm run demo:admin`. Sign in at `/login?workspace=admin` to open `/admin`; the command refuses non-demo pharmacies.
 
 ## Scripts
 
@@ -72,6 +75,18 @@ Copy `.env.example` to `.env` if you need overrides. `APP_MODE` is `demo` (defau
 
 `docs/IMPLEMENTATION_STATUS.md` (progress and real test results) · `docs/PRD.md` · `docs/ARCHITECTURE.md` · `docs/DATABASE.md` · `docs/API.md` · `docs/SECURITY.md` · `docs/TEST_PLAN.md` · `docs/DEPLOYMENT.md` · `docs/CLIENT_ONBOARDING.md` · `docs/REGULATORY_CHECKLIST.md` · `docs/BILLING_SOFTWARE_IMPORTS.md` · `docs/XALVERIQ_INTEGRATION.md`
 
+For the latest local setup, staff access, platform administrator authorization, recovery, and provider status, see `docs/LOCAL_HANDOVER.md`.
+
 ## What this product does not do
 
 No patient accounts, prescriptions, online medicine sales, diagnoses or medical advice. It does not claim government approval or official integration with any billing software.
+
+## Google sign-in for owners and staff
+
+Use a Google Cloud OAuth client of type **Web application**. Add the exact authorised redirect URI for the owner app. The local default is http://127.0.0.1:8787/api/auth/google/callback. For a hosted owner app, set PUBLIC_BASE_URL to its HTTPS origin and register that origin followed by /api/auth/google/callback. Configure the consent screen and add test users if the app is in testing.
+
+Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the owner server's local .env or Worker secrets and restart. Open /login at the registered origin. A first Google sign-in links a verified Gmail or Google Workspace address to an existing enabled pharmacy member. Subsequent sign-ins use the Google subject. Other email providers can use the pharmacy password. The public sample storefront keeps its own read-only build.
+
+## Editable local storefront
+
+Serve the full application on port 8787. Its public catalogue, staff inventory editor and owner publication screen use the same SQLite database. To open earlier port 8789 bookmarks against this app, run `node scripts/storefront-alias.mjs` in a second terminal. Run the independent frozen demo preview on 8789 only when testing the standalone export.

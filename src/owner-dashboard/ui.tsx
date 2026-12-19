@@ -5,7 +5,7 @@ import { api, errorText } from '../lib/api.ts';
 export interface SessionUser {
   email: string;
   displayName: string;
-  role: 'owner' | 'staff';
+  role: 'admin' | 'owner' | 'staff';
   permissions: string[];
   isDemo: boolean;
 }

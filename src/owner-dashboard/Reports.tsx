@@ -44,7 +44,7 @@ export default function ReportsPage({ section }: { section: 'reports' | 'backup'
               </button>
             </>
           )}
-          {user.role === 'owner' && (
+          {user.role !== 'staff' && (
             <button className="btn btn-primary" onClick={() => dl('/api/owner/export/backup.json', 'backup.json')}>
               {t('rep.backup')}
             </button>
@@ -123,6 +123,7 @@ export default function ReportsPage({ section }: { section: 'reports' | 'backup'
                     <th>{t('pub.when', { tz: t('common.ist') })}</th>
                     <th>{t('pub.action')}</th>
                     <th>{t('pub.by')}</th>
+                    <th>{t('pub.note')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -133,6 +134,7 @@ export default function ReportsPage({ section }: { section: 'reports' | 'backup'
                         <code>{a.action}</code>
                       </td>
                       <td>{a.user_name ?? '—'}</td>
+                      <td><AuditDetail raw={a.detail_json}/></td>
                     </tr>
                   ))}
                 </tbody>
@@ -143,4 +145,17 @@ export default function ReportsPage({ section }: { section: 'reports' | 'backup'
       )}
     </>
   );
+}
+
+function AuditDetail({raw}:{raw:string}) {
+  let detail: Record<string,unknown>;
+  try { detail=JSON.parse(raw) as Record<string,unknown>; }
+  catch { return <span>—</span>; }
+  const before=detail.before as Record<string,unknown>|null|undefined;
+  const after=detail.after as Record<string,unknown>|null|undefined;
+  if (!before && !after) return <span>{Object.entries(detail).map(([key,value])=>`${key}: ${String(value)}`).join(' · ') || '—'}</span>;
+  const fields=[...new Set([...Object.keys(before??{}),...Object.keys(after??{})])];
+  return <details><summary>{fields.length} {fields.length===1?'field':'fields'}</summary>
+    <dl>{fields.map(field=><div key={field}><dt>{field}</dt><dd>{String(before?.[field]??'—')} → {String(after?.[field]??'—')}</dd></div>)}</dl>
+  </details>;
 }

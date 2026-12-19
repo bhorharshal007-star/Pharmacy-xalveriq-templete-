@@ -95,6 +95,11 @@ export function demoCatalog(): DemoItem[] {
       }
     }
   }
+  for (const suffix of ['A','B']) out.push({
+    sku:'SAMPLE-500-'+suffix, name:'Sample Brand 500', composition:'Each tablet contains paracetamol 500 mg',
+    strength:'500 mg', pack:'10 tablets', form:'Tablet', manufacturer:'Example Pharma '+suffix,
+    quantity:suffix==='A'?20:3, mrp:''
+  });
   return out;
 }
 

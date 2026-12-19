@@ -12,7 +12,7 @@ export interface SessionInfo {
   isDemo: boolean;
   pharmacyId: string;
   slug: string;
-  role: 'owner' | 'staff';
+  role: 'admin' | 'owner' | 'staff';
   permissions: Permission[];
   csrfToken: string;
   expiresAt: string;

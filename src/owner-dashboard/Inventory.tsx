@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useI18n } from '../i18n/i18n.tsx';
 import { api, errorText } from '../lib/api.ts';
 import { AVAILABILITIES, formatDateTime, rupees, toPaise } from '../lib/format.ts';
@@ -17,6 +17,7 @@ export interface Item {
   manufacturer: string | null;
   quantity: number | null;
   availability: string;
+  selling_paise: number | null;
   mrp_paise: number | null;
   active: number;
   created_at: string;
@@ -31,7 +32,7 @@ interface ListResponse {
 const SORTS = ['name', 'name_desc', 'quantity', 'quantity_desc', 'updated', 'mrp', 'mrp_desc'] as const;
 
 export function InventoryPage({ startNew = false }: { startNew?: boolean }) {
-  const { t, lang } = useI18n();
+  const { t, lang, pick } = useI18n();
   const { user } = useSession();
   const nav = useNavigate();
   const editable = can(user, 'inventory_edit');
@@ -270,11 +271,11 @@ export function InventoryPage({ startNew = false }: { startNew?: boolean }) {
       {editing && (
         <ItemDialog
           item={editing === 'new' ? null : editing}
-          onClose={(saved) => {
+          onClose={(saved, published) => {
             setEditing(null);
             if (startNew) nav('/dashboard/inventory', { replace: true });
             if (saved) {
-              setMsg({ kind: 'ok', text: t('common.saved') });
+              setMsg({ kind: 'ok', text: published ? pick('Published to website','वेबसाइट पर प्रकाशित') : t('common.saved') });
               void reload();
             }
           }}
@@ -285,8 +286,10 @@ export function InventoryPage({ startNew = false }: { startNew?: boolean }) {
   );
 }
 
-function ItemDialog({ item, onClose }: { item: Item | null; onClose: (saved: boolean) => void }) {
-  const { t } = useI18n();
+function ItemDialog({ item, onClose }: { item: Item | null; onClose: (saved: boolean, published?: boolean) => void }) {
+  const { t, pick } = useI18n();
+  const { user } = useSession();
+  const publishable = can(user, 'publish');
   const [f, setF] = useState({
     name: item?.name ?? '',
     sku: item?.sku ?? '',
@@ -297,16 +300,20 @@ function ItemDialog({ item, onClose }: { item: Item | null; onClose: (saved: boo
     manufacturer: item?.manufacturer ?? '',
     quantity: item?.quantity === null || item?.quantity === undefined ? '' : String(item.quantity),
     availability: item?.availability ?? 'unknown',
+    selling: item?.selling_paise == null ? '' : (item.selling_paise / 100).toFixed(2),
     mrp: item?.mrp_paise === null || item?.mrp_paise === undefined ? '' : (item.mrp_paise / 100).toFixed(2),
   });
   const [busy, setBusy] = useState(false);
+  const [savedDraft, setSavedDraft] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }));
-  const submit = async (e?: FormEvent) => {
+  const submit = async (publish = false, e?: FormEvent) => {
     e?.preventDefault();
     setErr(null);
     const qty = f.quantity.trim() === '' ? null : Number(f.quantity);
     if (qty !== null && (!Number.isInteger(qty) || qty < 0)) return setErr(`${t('inv.quantity')}: 0, 1, 2…`);
+    const selling = toPaise(f.selling);
+    if (selling === 'invalid') return setErr(t('med.sale'));
     const mrp = toPaise(f.mrp);
     if (mrp === 'invalid') return setErr(`${t('inv.mrp')}: 0.00`);
     const body: Record<string, unknown> = {
@@ -317,17 +324,27 @@ function ItemDialog({ item, onClose }: { item: Item | null; onClose: (saved: boo
       form: f.form,
       manufacturer: f.manufacturer,
       quantity: qty,
+      selling_paise: selling,
       mrp_paise: mrp,
     };
     if (qty === null) body.availability = f.availability;
     if (f.sku.trim()) body.sku = f.sku.trim();
     setBusy(true);
+    let wrote = false;
     try {
       if (item) await api(`/api/owner/inventory/${item.id}`, { method: 'PATCH', json: { ...body, updated_at: item.updated_at } });
       else await api('/api/owner/inventory', { method: 'POST', json: body });
-      onClose(true);
+      wrote = true;
+      if (publish) {
+        const draft = await api<{ draftRevision: number; currentPublicationId: string | null }>('/api/owner/draft');
+        await api('/api/owner/publications', { method: 'POST', json: {
+          expectedRevision: draft.draftRevision, expectedPublicationId: draft.currentPublicationId, confirm: true,
+        } });
+      }
+      onClose(true, publish);
     } catch (e2) {
-      setErr(errorText(e2, t));
+      if (wrote) setSavedDraft(true);
+      setErr(wrote ? `${pick('Draft saved, but publication failed. Review Publish Changes.','ड्राफ़्ट सहेजा गया, लेकिन प्रकाशन विफल रहा। प्रकाशन बदलाव देखें।')} ${errorText(e2, t)}` : errorText(e2, t));
       setBusy(false);
     }
   };
@@ -335,20 +352,23 @@ function ItemDialog({ item, onClose }: { item: Item | null; onClose: (saved: boo
     <Modal
       open
       title={item ? t('inv.editTitle') : t('inv.addTitle')}
-      onClose={() => onClose(false)}
+      onClose={() => onClose(savedDraft)}
       footer={
         <>
-          <button className="btn" onClick={() => onClose(false)}>
-            {t('common.cancel')}
+          <button className="btn" onClick={() => onClose(savedDraft)}>
+            {savedDraft ? t('common.close') : t('common.cancel')}
           </button>
-          <button className="btn btn-primary" onClick={() => submit()} disabled={busy || !f.name.trim()}>
-            {busy ? t('common.saving') : t('common.save')}
+          <button className="btn" onClick={() => submit()} disabled={busy || savedDraft || !f.name.trim()}>
+            {busy ? t('common.saving') : pick('Save Draft','ड्राफ़्ट सहेजें')}
           </button>
+          {publishable && <button className="btn btn-primary" onClick={() => submit(true)} disabled={busy || savedDraft || !f.name.trim()}>{busy ? t('common.saving') : pick('Save & Publish','सहेजें और प्रकाशित करें')}</button>}
         </>
       }
     >
-      <form onSubmit={submit}>
+      <form onSubmit={(e) => submit(false, e)}>
         {err && <Message kind="error">{err}</Message>}
+        {savedDraft && <Link to="/dashboard/history" onClick={() => onClose(true)}>{pick('Review Publish Changes','प्रकाशन बदलाव देखें')}</Link>}
+        {publishable && <p className="small muted">{pick('Save & Publish publishes all pending medicine changes for this pharmacy.','सहेजें और प्रकाशित करें इस फ़ार्मेसी के सभी लंबित दवा बदलाव प्रकाशित करता है।')}</p>}
         <TextField id="it-name" label={t('inv.name')} value={f.name} onChange={set('name')} required maxLength={200} />
         <TextField id="it-comp" label={t('inv.composition')} value={f.composition} onChange={set('composition')} maxLength={300} />
         <div className="grid-2">
@@ -370,7 +390,8 @@ function ItemDialog({ item, onClose }: { item: Item | null; onClose: (saved: boo
               {t('inv.availabilityHelp')}
             </span>
           </div>
-          <TextField id="it-mrp" label={t('inv.mrp')} value={f.mrp} onChange={set('mrp')} inputMode="decimal" />
+          <TextField id="it-selling" label={t('med.sale')} value={f.selling} onChange={set('selling')} inputMode="decimal" />
+          <TextField id="it-mrp"  label={t('inv.mrp')} value={f.mrp} onChange={set('mrp')} inputMode="decimal" />
           <TextField id="it-sku" label={t('inv.sku')} value={f.sku} onChange={set('sku')} maxLength={64} help={t('inv.skuHelp')} />
         </div>
         <button type="submit" hidden />
