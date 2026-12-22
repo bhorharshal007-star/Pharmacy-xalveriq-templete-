@@ -222,6 +222,8 @@ export async function confirmImport(
     await db.run(`UPDATE inventory_imports SET status = 'expired' WHERE id = ?`, [imp.id]);
     throw new ApiError(410, 'preview_expired', 'This preview expired. Upload the file again.');
   }
+  const counts=JSON.parse(imp.counts_json);
+  if(!counts.valid || counts.invalidRows || counts.duplicateRows)throw new ApiError(400,'invalid_rows','Correct all invalid and duplicate rows and upload the file again.');
   if (opts.mode === 'replace' && !opts.confirmReplace)
     throw new ApiError(400, 'replace_confirmation_required', 'Replace mode archives items missing from the file; confirm explicitly.');
 

@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
 import { mkdirSync } from 'node:fs';
 
-const SHOTS = resolve('docs/testing/screenshots');
+const SHOTS = resolve('test-results/screenshots');
 mkdirSync(SHOTS, { recursive: true });
 const OWNER = { email: 'owner@demo.local', password: 'DemoOwner#2026' }; // local demo seed only
 const STAFF = { email: 'staff@demo.local', password: 'DemoStaff#2026' };
@@ -88,6 +88,12 @@ test('owner: branding settings and logo appear on the public site', async ({ pag
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/dashboard-profile-branding.png`, fullPage: true });
+  await page.goto('/');
+  await expect(page.locator('.site-header img.brand-logo')).toHaveCount(0);
+  await page.goto('/dashboard/history');
+  await page.getByRole('button',{name:'Publish to public website'}).click();
+  await page.getByRole('button',{name:'Confirm',exact:true}).click();
+  await expect(page.getByText(/Published version \d+/)).toBeVisible();
   await page.goto('/');
   await expect(page).toHaveTitle('Sharma Medical Store — sample website');
   await expect(page.locator('.site-header img.brand-logo')).toBeVisible();
@@ -184,14 +190,16 @@ test('staff prepares a medicine and the approved selling price appears in the st
   await expect(page.locator('tbody')).toContainText('22.50');
 });
 
-test('owner saves and publishes a medicine in one action', async ({page}) => {
+test('owner saves and publishes a medicine after explicit review', async ({page}) => {
   await login(page, OWNER);
   await page.goto('/dashboard/inventory/new');
   await page.locator('#it-name').fill('One click publication sample');
   await page.locator('#it-comp').fill('Fictional test ingredient');
   await page.locator('#it-qty').fill('8');
-  await page.getByRole('button',{name:'Save & Publish'}).click();
-  await expect(page.getByText('Published to website')).toBeVisible();
+  await page.getByRole('button',{name:'Save & review'}).click();
+  await page.getByRole('button',{name:'Publish to public website'}).click();
+  await page.getByRole('button',{name:'Confirm',exact:true}).click();
+  await expect(page.getByText(/Published version \d+/)).toBeVisible();
   await page.goto('/medicines?q=One+click+publication+sample');
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await expect(page.locator('tbody')).toContainText('Fictional test ingredient');
@@ -225,8 +233,10 @@ test('administrator signs in, sees only assigned stores and publishes to one sto
   await page.goto('/dashboard/inventory/new');
   await page.locator('#it-name').fill('Administrator publication sample');
   await page.locator('#it-comp').fill('Fictional admin ingredient');
-  await page.getByRole('button',{name:'Save & Publish'}).click();
-  await expect(page.getByText('Published to website')).toBeVisible();
+  await page.getByRole('button',{name:'Save & review'}).click();
+  await page.getByRole('button',{name:'Publish to public website'}).click();
+  await page.getByRole('button',{name:'Confirm',exact:true}).click();
+  await expect(page.getByText(/Published version \d+/)).toBeVisible();
   await page.goto('/medicines?q=Administrator+publication+sample');
   await expect(page.locator('tbody tr')).toHaveCount(1);
 });

@@ -26,11 +26,12 @@ import { hit } from '../services/rate-limit.ts';
 export const inventoryRoutes = new Hono<AppEnv>();
 
 const ITEM_COLS =
-  'id, sku, name, composition, strength, pack, form, manufacturer, quantity, availability, selling_paise, mrp_paise, active, created_at, updated_at';
+  'id, sku, name, generic_name, category, internal_notes, purchase_paise, composition, strength, pack, form, manufacturer, quantity, availability, selling_paise, mrp_paise, active, created_at, updated_at';
 
 const listQuery = z.object({
   q: z.string().max(80).optional(),
   availability: z.enum(AVAILABILITY).optional(),
+  manufacturer:z.string().max(120).optional(),category:z.string().max(100).optional(),
   status: z.enum(['active', 'archived', 'all']).default('active'),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(5).max(100).default(25),
@@ -57,13 +58,17 @@ inventoryRoutes.get('/inventory', async (c) => {
     where.push('active = ?');
     args.push(status === 'active' ? 1 : 0);
   }
+  for(const field of ['manufacturer','category'] as const) {
+    const value=parsed.data[field];
+    if(value){where.push('instr(lower('+field+'),lower(?))>0');args.push(value);}
+  }
   if (availability) {
     where.push('availability = ?');
     args.push(availability);
   }
   for (const term of asciiLower((q ?? '').trim()).split(/\s+/).filter(Boolean).slice(0, 5)) {
-    where.push('(instr(search_text, ?) > 0 OR instr(lower(sku), ?) > 0)');
-    args.push(term, term);
+    where.push('(instr(search_text, ?) > 0 OR instr(lower(generic_name), ?) > 0 OR instr(lower(sku), ?) > 0)');
+    args.push(term, term, term);
   }
   const db = c.get('db');
   const w = where.join(' AND ');
@@ -98,13 +103,13 @@ inventoryRoutes.post('/inventory', async (c) => {
   const qty = d.quantity ?? null;
   await db.batch([
     {
-      sql: `INSERT INTO inventory_items (id, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, quantity, availability, selling_paise, mrp_paise, active, search_text, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+      sql: `INSERT INTO inventory_items (id, pharmacy_id, sku, name, generic_name, category, internal_notes, purchase_paise, composition, strength, pack, form, manufacturer, quantity, availability, selling_paise, mrp_paise, active, search_text, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       params: [
         id,
         s.pharmacyId,
         sku,
-        d.name,
+        d.name,d.generic_name??null,d.category??null,d.internal_notes??null,d.purchase_paise??null,
         d.composition ?? null,
         d.strength ?? null,
         d.pack ?? null,
@@ -144,7 +149,7 @@ inventoryRoutes.patch('/inventory/:id', async (c) => {
     throw new ApiError(409, 'edit_conflict', 'This item was changed by someone else. Reload it before saving.');
   const p = await getPharmacyById(db, s.pharmacyId);
   const next = { ...cur } as Record<string, unknown>;
-  for (const k of ['name', 'composition', 'strength', 'pack', 'form', 'manufacturer', 'quantity', 'selling_paise', 'mrp_paise'] as const) if (k in d) next[k] = d[k] ?? null;
+  for (const k of ['name','generic_name','category','internal_notes','purchase_paise', 'composition', 'strength', 'pack', 'form', 'manufacturer', 'quantity', 'selling_paise', 'mrp_paise'] as const) if (k in d) next[k] = d[k] ?? null;
   if (d.sku !== undefined && d.sku !== null) {
     const sku = normaliseSku(d.sku);
     if (sku !== cur.sku) {
@@ -158,14 +163,15 @@ inventoryRoutes.patch('/inventory/:id', async (c) => {
   const manual =
     d.availability !== undefined ? d.availability : 'quantity' in d ? null : next.quantity === null ? (cur.availability as never) : null;
   next.availability = deriveAvailability(next.quantity as number | null, p.low_stock_threshold, manual);
-  const at = nowIso(c.get('now')());
+  const at = new Date(Math.max(c.get('now')().getTime(),Date.parse(cur.updated_at)+1)).toISOString();
   await db.batch([
+    {sql:'UPDATE pharmacies SET publish_guard=CASE WHEN EXISTS(SELECT 1 FROM inventory_items WHERE id=? AND pharmacy_id=? AND updated_at=?) THEN 0 ELSE 1 END WHERE id=?',params:[cur.id,s.pharmacyId,cur.updated_at,s.pharmacyId]},
     {
-      sql: `UPDATE inventory_items SET sku = ?, name = ?, composition = ?, strength = ?, pack = ?, form = ?, manufacturer = ?, quantity = ?,
+      sql: `UPDATE inventory_items SET sku = ?, name = ?,generic_name=?,category=?,internal_notes=?,purchase_paise=?, composition = ?, strength = ?, pack = ?, form = ?, manufacturer = ?, quantity = ?,
               availability = ?, selling_paise = ?, mrp_paise = ?, active = ?, search_text = ?, updated_at = ? WHERE id = ? AND pharmacy_id = ?`,
       params: [
         next.sku as string,
-        next.name as string,
+        next.name as string,next.generic_name as string|null,next.category as string|null,next.internal_notes as string|null,next.purchase_paise as number|null,
         next.composition as string | null,
         next.strength as string | null,
         next.pack as string | null,

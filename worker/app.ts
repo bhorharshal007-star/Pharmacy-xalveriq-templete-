@@ -20,7 +20,7 @@ export function createApp() {
   app.use('*', securityHeaders);
   app.use('*', contextMiddleware);
   app.use('/api/owner/import/preview', bodyLimit({ maxSize: IMPORT_LIMITS.maxFileBytes + 64 * 1024, onError: (c) => c.json({ error: { code: 'file_too_large', message: 'Files must be 5 MB or smaller' } }, 413) }));
-  const isImageUpload = (path: string, method: string) => method === 'POST' && /^\/api\/owner\/(media\/(logo|storefront)|pharmacists\/[^/]+\/photo)$/.test(path);
+  const isImageUpload = (path: string, method: string) => method === 'POST' && /^\/api\/owner\/(media\/(logo|storefront|cover|gallery1|gallery2)|pharmacists\/[^/]+\/photo)$/.test(path);
   app.use('/api/*', async (c, next) => {
     if (c.req.path === '/api/owner/import/preview') return next();
     if (isImageUpload(c.req.path, c.req.method))

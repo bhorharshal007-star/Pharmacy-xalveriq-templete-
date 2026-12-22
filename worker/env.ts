@@ -4,6 +4,8 @@ export type AppMode = 'demo' | 'preview' | 'production';
 
 /** Raw bindings: Workers passes D1 as `DB`; the Node server and tests pass a ready `db` adapter. */
 export interface Bindings {
+  STAGING_D1_MEDIA?:string;
+  MEDIA?: import('@cloudflare/workers-types').R2Bucket;
   DB?: unknown;
   db?: Db;
   GOOGLE_CLIENT_ID?: string;

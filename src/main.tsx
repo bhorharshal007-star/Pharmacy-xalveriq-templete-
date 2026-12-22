@@ -25,7 +25,7 @@ function Loading() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <I18nProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={location.pathname.match(/^\/p\/[a-z0-9-]{3,48}(?=\/|$)/)?.[0]??'/'}>
         <Routes>
           <Route element={<PublicLayout />}>
             <Route index element={<HomePage />} />

@@ -296,9 +296,9 @@ function DashboardShell() {
             try { setSwitchError(''); await api('/api/auth/switch',{method:'POST',json:{store:event.target.value}}); await ctx.refresh(); nav('/dashboard'); }
             catch (error) { setSwitchError(errorText(error,t)); }
           }}>{adminStores.map(store => <option key={store.slug} value={store.slug}>{store.businessName}</option>)}</select>}
-          <a className="btn btn-small" href="/" target="_blank" rel="noopener">
+          <a className="btn btn-small" href={(import.meta.env.VITE_STOREFRONT_ORIGIN??'')+'/p/'+ctx.store.slug+'/'} target="_blank" rel="noopener">
             <IconExternal size={16} />
-            <span className="hide-sm">{t('dash.viewSite')}</span>
+            <span>{t('dash.viewSite')}</span>
           </a>
           <LanguageToggle />
         </div>

@@ -7,13 +7,14 @@ import { newId } from '../lib/crypto.ts';
 import { addDays, nowIso } from '../lib/time.ts';
 import { requirePermission } from '../middleware/security.ts';
 import { currentPublication, getPharmacyById, parseSections, safeJson, SECTION_KEYS } from '../services/pharmacy.ts';
-import { mediaUrl, orphanCleanup } from '../services/media.ts';
+import { orphanCleanup } from '../services/media.ts';
 import { activityStmt } from '../services/activity.ts';
 import { lastReview, policy, planVersion } from '../services/policy.ts';
 import { draftDiff } from '../services/publish.ts';
 import { availabilitySql } from '../services/inventory.ts';
 import { formatPaise, toCsv } from '../lib/text.ts';
 
+const mediaUrl=(_slug:string,id:string|null|undefined)=>id?'/api/owner/image/'+id:null;
 export const storeRoutes = new Hono<AppEnv>();
 
 const DISCLOSURE_STATUSES = ['complete', 'missing', 'review', 'due', 'not_applicable'] as const;
@@ -85,7 +86,7 @@ storeRoutes.get('/overview', async (c) => {
       outOfStock: counts?.out_of_stock ?? 0,
       unknown: counts?.unknown ?? 0,
     },
-    draft: { revision: p.draft_revision, ...diff.counts, hasChanges: diff.hasChanges },
+    draft: { website:diff.website, revision: p.draft_revision, ...diff.counts, hasChanges: diff.hasChanges },
     lastPublication: pub ? { version: pub.version_no, publishedAt: pub.created_at, itemCount: pub.item_count, action: pub.action, by: lastBy?.name ?? null } : null,
     reminder: {
       enabled: !!(rem?.enabled ?? 1),
@@ -118,6 +119,7 @@ const hoursSchema = z
   .max(14);
 const profileSchema = z
   .object({
+    expectedUpdate:z.string().max(40).optional(),
     business_name: z.string().trim().min(2).max(120),
     business_name_hi: opt(120),
     tagline: opt(160),
@@ -132,6 +134,7 @@ const profileSchema = z
     whatsapp: z.string().trim().regex(/^[+0-9 ]{8,20}$/, 'WhatsApp number format is invalid').nullable().optional().or(z.literal('')),
     email: z.string().trim().email().max(160).nullable().optional().or(z.literal('')),
     contact_links_enabled: z.boolean().optional(),
+    social_url:url.nullable().optional().or(z.literal("")),
     directions_url: url.nullable().optional().or(z.literal('')),
     hours: hoursSchema.optional(),
     services: z.array(z.string().trim().min(1).max(80)).max(12).optional(),
@@ -162,6 +165,7 @@ storeRoutes.get('/profile', async (c) => {
     profile: {
       ...rest,
       sections: parseSections(sections_json as string),
+      ...Object.fromEntries(['cover','gallery1','gallery2'].map(key=>[key+'_url',mediaUrl(slug,rest[key+'_media_id'] as string|null)])),
       logo_url: mediaUrl(slug, rest.logo_media_id as string | null),
       storefront_url: mediaUrl(slug, rest.storefront_media_id as string | null),
       is_demo: !!rest.is_demo,
@@ -184,6 +188,7 @@ storeRoutes.patch('/profile', async (c) => {
   const sets: string[] = [];
   const args: (string | number | null)[] = [];
   for (const [k, v] of Object.entries(d)) {
+    if(k==='expectedUpdate')continue;
     if (k === 'hours') {
       sets.push('hours_json = ?');
       args.push(JSON.stringify(v));
@@ -205,6 +210,7 @@ storeRoutes.patch('/profile', async (c) => {
   if (sets.length === 0) throw new ApiError(400, 'no_changes', 'Nothing to update');
   const at = nowIso(c.get('now')());
   await c.get('db').batch([
+    ...(d.expectedUpdate?[{sql:'UPDATE pharmacies SET publish_guard=CASE WHEN EXISTS(SELECT 1 FROM profiles WHERE pharmacy_id=? AND updated_at=?) THEN 0 ELSE 1 END WHERE id=?',params:[s.pharmacyId,d.expectedUpdate,s.pharmacyId]}]:[]),
     { sql: `UPDATE profiles SET ${sets.join(', ')}, updated_at = ? WHERE pharmacy_id = ?`, params: [...args, at, s.pharmacyId] },
     activityStmt(s.pharmacyId, s.userId, 'profile.updated', { fields: Object.keys(d) }, at),
   ]);
@@ -530,3 +536,4 @@ storeRoutes.post('/service-request', async c=>{
   }
   return c.json({ok:true});
 });
+

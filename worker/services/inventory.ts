@@ -60,6 +60,8 @@ export const itemInputSchema = z
   .object({
     sku: z.string().trim().regex(SKU_RE, 'SKU may contain letters, numbers, space . _ - / (max 64)').optional().nullable(),
     name: z.string().trim().min(1, 'Name is required').max(200),
+    generic_name: optText(160), category: optText(100), internal_notes: optText(500),
+    purchase_paise:z.number().int().min(0).max(MAX_MRP_PAISE).nullable().optional(),
     composition: optText(300),
     strength: optText(80),
     pack: optText(80),

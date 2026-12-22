@@ -14,6 +14,7 @@ export interface Item {
   strength: string | null;
   pack: string | null;
   form: string | null;
+  generic_name:string|null;category:string|null;internal_notes:string|null;purchase_paise:number|null;
   manufacturer: string | null;
   quantity: number | null;
   availability: string;
@@ -36,6 +37,7 @@ export function InventoryPage({ startNew = false }: { startNew?: boolean }) {
   const { user } = useSession();
   const nav = useNavigate();
   const editable = can(user, 'inventory_edit');
+  const [maker,setMaker]=useState(''),[category,setCategory]=useState('');
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<'active' | 'archived' | 'all'>('active');
@@ -50,6 +52,8 @@ export function InventoryPage({ startNew = false }: { startNew?: boolean }) {
     if (startNew) setEditing('new');
   }, [startNew]);
   const sp = new URLSearchParams({ status, page: String(page), pageSize: '25', sort });
+  if(maker) sp.set('manufacturer',maker);
+  if(category) sp.set('category',category);
   if (query) sp.set('q', query);
   if (availability) sp.set('availability', availability);
   const { data, error, loading, reload } = useLoad<ListResponse>(`/api/owner/inventory?${sp}`);
@@ -113,6 +117,10 @@ export function InventoryPage({ startNew = false }: { startNew?: boolean }) {
           <label htmlFor="inv-q">{t('inv.search')}</label>
           <input id="inv-q" type="search" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} />
         </div>
+        <div className="field">
+          <label>Manufacturer<input value={maker} onChange={e=>{setMaker(e.target.value);setPage(1)}} maxLength={120}/></label>
+        </div>
+        <div className="field"><label>Category<input value={category} onChange={e=>{setCategory(e.target.value);setPage(1)}} maxLength={100}/></label></div>
         <div className="field">
           <label htmlFor="inv-status">{t('inv.showing')}</label>
           <select id="inv-status" value={status} onChange={(e) => (setStatus(e.target.value as typeof status), setPage(1))}>
@@ -273,6 +281,7 @@ export function InventoryPage({ startNew = false }: { startNew?: boolean }) {
           item={editing === 'new' ? null : editing}
           onClose={(saved, published) => {
             setEditing(null);
+            if (published) return nav('/dashboard/history');
             if (startNew) nav('/dashboard/inventory', { replace: true });
             if (saved) {
               setMsg({ kind: 'ok', text: published ? pick('Published to website','वेबसाइट पर प्रकाशित') : t('common.saved') });
@@ -291,6 +300,8 @@ function ItemDialog({ item, onClose }: { item: Item | null; onClose: (saved: boo
   const { user } = useSession();
   const publishable = can(user, 'publish');
   const [f, setF] = useState({
+    generic_name:item?.generic_name??'',category:item?.category??'',internal_notes:item?.internal_notes??'',
+    purchase:item?.purchase_paise==null?'':(item.purchase_paise/100).toFixed(2),
     name: item?.name ?? '',
     sku: item?.sku ?? '',
     composition: item?.composition ?? '',
@@ -312,11 +323,13 @@ function ItemDialog({ item, onClose }: { item: Item | null; onClose: (saved: boo
     setErr(null);
     const qty = f.quantity.trim() === '' ? null : Number(f.quantity);
     if (qty !== null && (!Number.isInteger(qty) || qty < 0)) return setErr(`${t('inv.quantity')}: 0, 1, 2…`);
+    const purchase=toPaise(f.purchase); if(purchase==='invalid')return setErr('Enter a purchase amount in rupees.');
     const selling = toPaise(f.selling);
     if (selling === 'invalid') return setErr(t('med.sale'));
     const mrp = toPaise(f.mrp);
     if (mrp === 'invalid') return setErr(`${t('inv.mrp')}: 0.00`);
     const body: Record<string, unknown> = {
+      generic_name:f.generic_name,category:f.category,internal_notes:f.internal_notes,purchase_paise:purchase,
       name: f.name,
       composition: f.composition,
       strength: f.strength,
@@ -335,12 +348,6 @@ function ItemDialog({ item, onClose }: { item: Item | null; onClose: (saved: boo
       if (item) await api(`/api/owner/inventory/${item.id}`, { method: 'PATCH', json: { ...body, updated_at: item.updated_at } });
       else await api('/api/owner/inventory', { method: 'POST', json: body });
       wrote = true;
-      if (publish) {
-        const draft = await api<{ draftRevision: number; currentPublicationId: string | null }>('/api/owner/draft');
-        await api('/api/owner/publications', { method: 'POST', json: {
-          expectedRevision: draft.draftRevision, expectedPublicationId: draft.currentPublicationId, confirm: true,
-        } });
-      }
       onClose(true, publish);
     } catch (e2) {
       if (wrote) setSavedDraft(true);
@@ -361,15 +368,19 @@ function ItemDialog({ item, onClose }: { item: Item | null; onClose: (saved: boo
           <button className="btn" onClick={() => submit()} disabled={busy || savedDraft || !f.name.trim()}>
             {busy ? t('common.saving') : pick('Save Draft','ड्राफ़्ट सहेजें')}
           </button>
-          {publishable && <button className="btn btn-primary" onClick={() => submit(true)} disabled={busy || savedDraft || !f.name.trim()}>{busy ? t('common.saving') : pick('Save & Publish','सहेजें और प्रकाशित करें')}</button>}
+          {publishable && <button className="btn btn-primary" onClick={() => submit(true)} disabled={busy || savedDraft || !f.name.trim()}>{busy ? t('common.saving') : pick('Save & review','सहेजें और समीक्षा करें')}</button>}
         </>
       }
     >
       <form onSubmit={(e) => submit(false, e)}>
         {err && <Message kind="error">{err}</Message>}
         {savedDraft && <Link to="/dashboard/history" onClick={() => onClose(true)}>{pick('Review Publish Changes','प्रकाशन बदलाव देखें')}</Link>}
-        {publishable && <p className="small muted">{pick('Save & Publish publishes all pending medicine changes for this pharmacy.','सहेजें और प्रकाशित करें इस फ़ार्मेसी के सभी लंबित दवा बदलाव प्रकाशित करता है।')}</p>}
+        {publishable && <p className="small muted">{pick('Review pending changes before publishing.','प्रकाशन से पहले बदलाव देखें।')}</p>}
         <TextField id="it-name" label={t('inv.name')} value={f.name} onChange={set('name')} required maxLength={200} />
+        <TextField id="it-generic" label="Generic name" value={f.generic_name} onChange={set('generic_name')} maxLength={160}/>
+        <TextField id="it-category" label="Category" value={f.category} onChange={set('category')} maxLength={100}/>
+        <TextField id="it-cost" label="Private purchase price (₹)" value={f.purchase} onChange={set('purchase')}/>
+        <TextField id="it-notes" label="Internal notes" value={f.internal_notes} onChange={set('internal_notes')} maxLength={500}/>
         <TextField id="it-comp" label={t('inv.composition')} value={f.composition} onChange={set('composition')} maxLength={300} />
         <div className="grid-2">
           <TextField id="it-str" label={t('inv.strength')} value={f.strength} onChange={set('strength')} maxLength={80} />

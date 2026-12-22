@@ -198,6 +198,7 @@ function Shell() {
       </main>
       {p && (
         <footer className="site-footer">
+          <div className="container row">{[p.storefront_url,p.gallery1_url,p.gallery2_url].map((photo,i)=>photo&&<img key={photo} src={photo} alt={name+' · '+(i+1)} loading="lazy" style={{width:'30%',maxHeight:220,objectFit:'cover',borderRadius:16}}/>)}</div>
           <div className="container footer-grid">
             <div className="footer-col">
               <div className="brand footer-brand">
@@ -205,6 +206,7 @@ function Shell() {
                 <span className="name">{name}</span>
               </div>
               {pick(p.tagline, p.tagline_hi) && <p>{pick(p.tagline, p.tagline_hi)}</p>}
+              {p.social_url&&<a href={p.social_url} rel="noopener noreferrer" target="_blank">{pick('Social profile','सोशल प्रोफ़ाइल')}</a>}
               <p className="footer-addr">
                 <IconPin size={16} />
                 <span>{addressLine(p, pick) || t('common.notProvided')}</span>

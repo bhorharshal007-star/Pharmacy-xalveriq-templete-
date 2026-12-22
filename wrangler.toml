@@ -1,46 +1,73 @@
-# Cloudflare Workers config — prepared for a FUTURE deployment only. Nothing is deployed by this project.
-# Before any real deployment: create a D1 database (free tier) with explicit owner approval,
-# put its id below, and set APP_MODE/PUBLIC_BASE_URL as Worker vars.
-name = "xalveriq-pharmacy"
+# Development only. Named environments do not inherit bindings.
+name = "pharmacy-local"
 main = "worker/index.ts"
-compatibility_date = "2026-01-01"
+compatibility_date = "2026-12-22"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = false
 
 [assets]
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*", "/basic", "/basic/*"]
-
 [vars]
 APP_MODE = "demo"
 DEFAULT_STORE_SLUG = "sharma-medical-store-demo"
-
 [[d1_databases]]
 binding = "DB"
 database_name = "pharmacy_db"
-database_id = "00000000-0000-0000-0000-000000000000" # placeholder — replace only after approval
+database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "pharmacy-local"
 
-# ---------------------------------------------------------------------------
-# PUBLIC DEMO (fictional store only). Deploy only with the owner's approval:
-#   npm run demo:export
-#   npx wrangler d1 create xalveriq_pharmacy_demo        -> paste the id below
-#   npx wrangler d1 migrations apply xalveriq_pharmacy_demo --env demo --remote
-#   npx wrangler d1 execute xalveriq_pharmacy_demo --env demo --remote --file .data/public-demo.sql
-#   npm run build && npx wrangler deploy --env demo
-# Production mode: public pages are open, every demo login is refused, cookies are secure.
-# ---------------------------------------------------------------------------
-[env.demo]
-name = "xalveriq-pharmacy-demo"
-
-[env.demo.vars]
+[env.staging]
+name = "pharmacy-staging"
+workers_dev = true
+preview_urls = false
+minify = true
+[env.staging.observability]
+enabled = true
+head_sampling_rate = 0.05
+[env.staging.observability.traces]
+enabled = true
+[env.staging.vars]
 APP_MODE = "production"
-PUBLIC_BASE_URL = "https://xalveriq-pharmacy-demo.example.workers.dev" # replace with the real workers.dev address after first deploy
+STAGING_D1_MEDIA = "1"
 DEFAULT_STORE_SLUG = "sharma-medical-store-demo"
-
-[[env.demo.d1_databases]]
+PUBLIC_BASE_URL = "https://pharmacy-staging.xalveriq-pharmacy.workers.dev"
+ALLOWED_ORIGINS = "https://pharmacy-staging.xalveriq-pharmacy.workers.dev"
+[[env.staging.d1_databases]]
 binding = "DB"
-database_name = "xalveriq_pharmacy_demo"
-database_id = "00000000-0000-0000-0000-000000000000" # placeholder — replace after `wrangler d1 create`
+database_name = "xalveriq-pharmacy-staging"
+database_id = "9a5cbfed-4ba5-4aea-a743-a03ed696f91a"
 migrations_dir = "migrations"
+# After R2 activation remove STAGING_D1_MEDIA and uncomment this binding.
+# [[env.staging.r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "xalveriq-pharmacy-staging"
+
+[env.production]
+name = "pharmacy-production"
+workers_dev = false
+preview_urls = false
+minify = true
+[env.production.observability]
+enabled = true
+head_sampling_rate = 0.05
+[env.production.observability.traces]
+enabled = true
+[env.production.vars]
+APP_MODE = "production"
+PUBLIC_BASE_URL = "https://xalveriq-pharmacy-demo.vercel.app"
+ALLOWED_ORIGINS = "https://xalveriq-pharmacy-portal.vercel.app"
+DEFAULT_STORE_SLUG = "sharma-medical-store-demo"
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "xalveriq-pharmacy-production"
+database_id = "REPLACE_WITH_SEPARATE_PRODUCTION_ID"
+migrations_dir = "migrations"
+[[env.production.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "xalveriq-pharmacy-production"

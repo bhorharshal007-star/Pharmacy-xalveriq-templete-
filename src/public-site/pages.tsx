@@ -103,12 +103,13 @@ function PublishedLine({ className = 'small muted' }: { className?: string }) {
 
 interface PreviewItem {
   name: string;
+  generic_name?:string;category?:string;
   composition: string | null;
   strength: string | null;
   pack: string | null;
   manufacturer: string | null;
   form: string | null;
-  disclosure?: {ptr:number;ptc:number;basis:string;effective:string};
+  disclosure?: {ptc:number;basis:string;effective:string};
   availability: string;
   selling_paise: number | null;
   mrp_paise: number | null;
@@ -155,7 +156,7 @@ function MedicinePreview() {
                   <th scope="col">{t('med.colStrength')}</th>
                   <th scope="col">{t('med.colPack')}</th>
                   <th scope="col">{t('med.colStatus')}</th>
-                  {store.counter && <th scope="col">PTR / PTC (₹)</th>}
+                  {store.counter && <th scope="col">PTC (₹)</th>}
                   {showPrices && (
                     <th scope="col" className="num">
                       {t('med.prices')}
@@ -168,6 +169,7 @@ function MedicinePreview() {
                   <tr key={`${i.name}-${i.strength}-${n}`}>
                     <td>
                       <span className="med-name">{i.name}</span>
+                      {i.generic_name&&<span className="sub">{i.generic_name}</span>}
                       <span className="sub composition"><b>{t('med.ingredient')}</b> {i.composition || '—'}</span>
                       {i.form && <span className="sub">{i.form}</span>}
                     </td>
@@ -177,8 +179,8 @@ function MedicinePreview() {
                     <td className="status-cell">
                       <StatusChip value={i.availability} />
                     </td>
-                    {store.counter && <td className="price-basis" data-label="PTR / PTC (₹)">
-                      {i.disclosure ? <>{rupees(i.disclosure.ptr)} / {rupees(i.disclosure.ptc)}
+                    {store.counter && <td className="price-basis" data-label="PTC (₹)">
+                      {i.disclosure ? <>{rupees(i.disclosure.ptc)}
                         <span className="sub">Per {i.disclosure.basis} · {i.disclosure.effective}</span></> : '—'}
                     </td>}
                     {showPrices && (
@@ -362,7 +364,7 @@ export function HomePage() {
   const name = pick(p.business_name, p.business_name_hi);
   const about = pick(p.about, p.about_hi);
   // A store's own photo wins; the illustrative photo is only used on the fictional demo store.
-  const heroImg = p.storefront_url;
+  const heroImg = p.cover_url || p.storefront_url;
   const isUp = /^(uttar pradesh|उत्तर प्रदेश|up)$/i.test(p.state?.trim() ?? '');
   return (
     <>
@@ -440,7 +442,7 @@ export function HomePage() {
         <div><h3>{pick('At the counter','काउंटर पर')}</h3>
         <p>{pick('Scan the counter QR to open the catalogue. Check the publication date for the weekly stock list. Licence details and the registered pharmacist’s information are available on the store profile.', 'काउंटर का QR स्कैन करके सूची खोलें। साप्ताहिक स्टॉक की प्रकाशन तारीख देखें। प्रोफ़ाइल पर लाइसेंस और पंजीकृत फ़ार्मासिस्ट का विवरण उपलब्ध है।')}</p>
         <Link to="/licence">{pick('View licence and pharmacist','लाइसेंस और फ़ार्मासिस्ट देखें')} →</Link>
-        <h3>{pick('Hospital counters','अस्पताल काउंटर')}</h3><p>{pick('The release covers purchase and consumer price disclosures at hospital pharmacies serving inpatients with limited buying options. The hospital sample shows approved PTR and PTC with their price basis and effective date.', 'विज्ञप्ति में सीमित खरीद विकल्प वाले भर्ती मरीजों की अस्पताल फ़ार्मेसियों के खरीद और उपभोक्ता मूल्य का उल्लेख है। अस्पताल के नमूने में PTR और PTC का आधार और लागू तारीख देखें।')}</p></div>
+        <h3>{pick('Hospital counters','अस्पताल काउंटर')}</h3><p>{pick('The release covers purchase and consumer price disclosures at hospital pharmacies serving inpatients with limited buying options. The hospital sample shows approved consumer prices with their price basis and effective date.', 'विज्ञप्ति में सीमित खरीद विकल्प वाले भर्ती मरीजों की अस्पताल फ़ार्मेसियों के खरीद और उपभोक्ता मूल्य का उल्लेख है। अस्पताल के नमूने में PTC का आधार और लागू तारीख देखें।')}</p></div>
       </section>}
       <HowItWorks />
       {/* The trust strip already covers licence, pharmacist, location and hours. */}

@@ -9,12 +9,13 @@ import { IconSearch } from '../ui/icons.tsx';
 
 interface Item {
   name: string;
+  generic_name?:string;category?:string;
   composition: string | null;
   strength: string | null;
   pack: string | null;
   form: string | null;
   manufacturer: string | null;
-  disclosure?: {ptr:number;ptc:number;basis:string;effective:string};
+  disclosure?: {ptc:number;basis:string;effective:string};
   availability: string;
   selling_paise: number | null;
   mrp_paise: number | null;
@@ -178,7 +179,7 @@ export function MedicinesPage() {
                   <th scope="col">{t('med.colPack')}</th>
 
                   <th scope="col">{t('med.colStatus')}</th>
-                  {store.counter && <th scope="col">PTR / PTC (₹)</th>}
+                  {store.counter && <th scope="col">PTC (₹)</th>}
                   {showPrices && (
                     <th scope="col" className="num">
                       {t('med.prices')}
@@ -191,6 +192,7 @@ export function MedicinesPage() {
                   <tr key={`${i.name}-${i.strength}-${i.pack}-${n}`}>
                     <td>
                       <span className="med-name">{i.name}</span>
+                      {i.generic_name&&<span className="sub">{i.generic_name}</span>}
                       <span className="sub composition"><b>{t('med.ingredient')}</b> {i.composition || '—'}</span>
                       {i.form && <span className="sub">{i.form}</span>}
                     </td>
@@ -201,8 +203,8 @@ export function MedicinesPage() {
                     <td className="status-cell">
                       <StatusChip value={i.availability} />
                     </td>
-                    {store.counter && <td className="price-basis" data-label="PTR / PTC (₹)">
-                      {i.disclosure ? <>{rupees(i.disclosure.ptr)} / {rupees(i.disclosure.ptc)}
+                    {store.counter && <td className="price-basis" data-label="PTC (₹)">
+                      {i.disclosure ? <>{rupees(i.disclosure.ptc)}
                         <span className="sub">Per {i.disclosure.basis} · {i.disclosure.effective}</span></> : '—'}
                     </td>}
                     {showPrices && (

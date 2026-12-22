@@ -35,7 +35,7 @@ it('keeps a live counter snapshot when required prices go missing or configurati
   expect(await read()).toEqual(before);
   const current = await publish(ph!.current_publication_id);
   const zero = await read();
-  expect(zero.items[0].disclosure.ptr).toBe(0);
+  expect(zero.items[0].disclosure).not.toHaveProperty('ptr');
   await t.db.run('DELETE FROM disclosure_drafts WHERE pharmacy_id=?',[ph!.id]);
   await expect(publish(current)).rejects.toThrow(/PTR/);
   await t.db.run("UPDATE store_policy SET plan_id='basic' WHERE pharmacy_id=?",[ph!.id]);

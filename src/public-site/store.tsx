@@ -36,6 +36,7 @@ export interface PublicProfile {
   site_description: string | null;
   map_url: string | null;
   sections: Record<SectionKey, boolean>;
+  cover_url?:string;gallery1_url?:string;gallery2_url?:string;social_url?:string;
   logo_url: string | null;
   storefront_url: string | null;
 }
@@ -61,6 +62,8 @@ const Ctx = createContext<StoreState>({ store: null, error: null, status: null, 
 
 let slugPromise: Promise<string> | null = null;
 export function defaultSlug(): Promise<string> {
+  const explicit=location.pathname.match(/^\/p\/([a-z0-9-]{3,48})(?=\/|$)/)?.[1];
+  if(explicit)return Promise.resolve(explicit);
   slugPromise ??= api<{ defaultStoreSlug: string }>('/api/public/config').then((c) => c.defaultStoreSlug);
   return slugPromise;
 }
@@ -71,18 +74,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<number | null>(null);
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
-    const refresh = () => { if (document.visibilityState === 'visible') setNonce(n => n+1); };
+    let live=true,checking=false;
+    const refresh = async () => {
+      if(document.visibilityState!=='visible'||checking)return;
+      if(!store||error){setNonce(n=>n+1);return;}
+      checking=true;
+      try{
+        const result=await api<{publication:{version:number};reviewedAt:string|null;days:number}>('/api/public/pharmacy/'+store.slug+'/publication',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+        const due=result.days&&store.publication?new Date(Date.parse(result.reviewedAt??store.publication.publishedAt)+result.days*86400000).toISOString():null;
+        if(live&&(result.publication.version!==store.publication?.version||result.reviewedAt!==store.reviewedAt||due!==store.reviewDue))setNonce(n=>n+1);
+      }catch{if(live)setNonce(n=>n+1);}
+      finally{checking=false;}
+    };
     document.addEventListener('visibilitychange', refresh);
-    const timer = window.setInterval(refresh, 60_000);
-    return () => { document.removeEventListener('visibilitychange', refresh); window.clearInterval(timer); };
-  }, []);
+    const timer = window.setInterval(refresh, 20_000);
+    return () => {live=false; document.removeEventListener('visibilitychange', refresh); window.clearInterval(timer); };
+  }, [store,error]);
   useEffect(() => {
     let live = true;
     setError(null);
     defaultSlug()
       .then(async (slug) => {
         const initial = await api<PublicStore>('/api/public/pharmacy/' + slug);
-        if (!initial.sampleTypes || !initial.profile.is_demo) return initial;
+        if (location.pathname.startsWith('/p/') || !initial.sampleTypes || !initial.profile.is_demo) return initial;
         try {
           if (sessionStorage.getItem('xq-sample') === 'hospital') return api<PublicStore>('/api/public/pharmacy/sample-hospital');
         } catch { /* Storage is optional */ }
@@ -92,6 +106,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .catch((e: { status?: number; message?: string }) => {
         if (!live) return;
         slugPromise = null;
+        setStore(null);
         setStatus(e.status ?? 0);
         setError(e.message ?? 'error');
       });

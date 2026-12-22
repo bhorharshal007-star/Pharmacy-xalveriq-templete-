@@ -8,6 +8,11 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0]);
 const SVG = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
 
+function raster(){
+  const fd=new FormData();
+  fd.append('file',new Blob([new Uint8Array([0,0,0,1,0,0,0,1,20,180,75,255])],{type:'application/x-xalveriq-rgba'}),'pixels');
+  return fd;
+}
 type Profile = { profile: Record<string, unknown> & { sections: Record<string, boolean>; logo_url: string | null; storefront_url: string | null } };
 
 describe('image type detection', () => {
@@ -58,7 +63,7 @@ describe('logo, storefront and pharmacist images', () => {
   it('uploads a logo, serves it publicly with safe headers, and replaces it cleanly', async () => {
     const t = await setup();
     const a = await t.login('owner');
-    const up = await t.req('/api/owner/media/logo', { method: 'POST', ...a, body: uploadForm('logo.png', PNG) });
+    const up = await t.req('/api/owner/media/logo', { method: 'POST', ...a, body: raster() });
     expect(up.status).toBe(201);
     await t.publish(a);
     const pub = await t.json<Profile>(await t.req(`/api/public/pharmacy/${DEMO_SLUG}`));
@@ -68,10 +73,10 @@ describe('logo, storefront and pharmacist images', () => {
     expect(img.headers.get('content-type')).toBe('image/png');
     expect(img.headers.get('x-content-type-options')).toBe('nosniff');
     expect(img.headers.get('content-security-policy')).toContain("default-src 'none'");
-    expect(new Uint8Array(await img.arrayBuffer())).toEqual(PNG);
+    expect(detectImage(new Uint8Array(await img.arrayBuffer()))).toBe('image/png');
 
     // Publishing a replacement retains history and its URL stops working.
-    await t.req('/api/owner/media/logo', { method: 'POST', ...a, body: uploadForm('logo2.jpg', JPEG) });
+    await t.req('/api/owner/media/logo', { method: 'POST', ...a, body: raster() });
     expect((await t.req(pub.profile.logo_url!)).status).toBe(200);
     await t.publish(a);
     expect((await t.req(pub.profile.logo_url!)).status).toBe(404);
@@ -95,8 +100,8 @@ describe('logo, storefront and pharmacist images', () => {
     expect((await t.req('/api/owner/media/storefront', { method: 'POST', ...a, body: uploadForm('big.png', big) })).status).toBe(413);
     expect((await t.req('/api/owner/media/banner', { method: 'POST', ...a, body: uploadForm('x.png', PNG) })).status).toBe(404);
     const staff = await t.login('staff');
-    expect((await t.req('/api/owner/media/logo', { method: 'POST', ...staff, body: uploadForm('logo.png', PNG) })).status).toBe(403);
-    expect((await t.req('/api/owner/media/logo', { method: 'POST', body: uploadForm('logo.png', PNG) })).status).toBe(401);
+    expect((await t.req('/api/owner/media/logo', { method: 'POST', ...staff, body: raster() })).status).toBe(403);
+    expect((await t.req('/api/owner/media/logo', { method: 'POST', body: raster() })).status).toBe(401);
   });
 
   it('serves a pharmacist photo only while that pharmacist is public', async () => {
@@ -104,7 +109,7 @@ describe('logo, storefront and pharmacist images', () => {
     const a = await t.login('owner');
     const list = await t.json<{ items: { id: string }[] }>(await t.req('/api/owner/pharmacists', a));
     const id = list.items[0].id;
-    expect((await t.req(`/api/owner/pharmacists/${id}/photo`, { method: 'POST', ...a, body: uploadForm('p.jpg', JPEG) })).status).toBe(201);
+    expect((await t.req(`/api/owner/pharmacists/${id}/photo`, { method: 'POST', ...a, body: raster() })).status).toBe(201);
     await t.publish(a);
     const disc = await t.json<{ pharmacists: { photo_url: string | null }[] }>(await t.req(`/api/public/pharmacy/${DEMO_SLUG}/disclosures`));
     const url = disc.pharmacists[0].photo_url!;
@@ -122,7 +127,7 @@ describe('second pharmacy: branding, inventory and private data stay separate', 
     const b = await t.login('storeBOwner');
     await t.req('/api/owner/profile', { method: 'PATCH', ...a, body: JSON.stringify({ accent_color: '#1A73E8', site_title: 'Store A title' }) });
     await t.req('/api/owner/profile', { method: 'PATCH', ...b, body: JSON.stringify({ accent_color: '#188038', site_title: 'Store B title', default_language: 'hi' }) });
-    await t.req('/api/owner/media/logo', { method: 'POST', ...b, body: uploadForm('b.png', PNG) });
+    await t.req('/api/owner/media/logo', { method: 'POST', ...b, body: raster() });
 
     await t.publish(a); await t.publish(b);
     const pa = await t.json<Profile>(await t.req(`/api/public/pharmacy/${DEMO_SLUG}`));

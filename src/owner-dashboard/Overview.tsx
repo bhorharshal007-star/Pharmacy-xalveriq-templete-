@@ -10,7 +10,7 @@ interface Overview {
   reviewedAt:string|null;
   account?: {plan:string;kind:string;managed:boolean;analytics:string|null};
   counts: { active: number; archived: number; inStock: number; lowStock: number; outOfStock: number; unknown: number };
-  draft: { revision: number; added: number; changed: number; removed: number; hasChanges: boolean };
+  draft: { website:string[]; revision: number; added: number; changed: number; removed: number; hasChanges: boolean };
   lastPublication: { version: number; publishedAt: string; itemCount: number; action: string; by: string | null } | null;
   reminder: { enabled: boolean; intervalDays: number; nextDueAt: string | null; overdue: boolean; daysRemaining: number | null };
   checklist: { total: number; complete: number; attention: number };
@@ -31,6 +31,12 @@ export function OverviewPage() {
       <LoadState loading={loading && !data} error={error} onRetry={reload} />
       {data && (
         <div className="stack">
+          <section className="card stack">
+            <strong>Stock verification · {data.reviewedAt?formatDateTime(data.reviewedAt,lang):'Not confirmed for this version'}</strong>
+            <span>{data.draft.added+data.draft.changed+data.draft.removed} pending medicines · {data.draft.website.length} website changes</span>
+            <div className="row"><Link to="/dashboard/inventory">Update medicines</Link><Link to="/dashboard/import">Upload inventory</Link>
+            <Link className="btn btn-primary" to="/dashboard/history">{data.draft.hasChanges?'Review changes':'Review or confirm unchanged stock'}</Link></div>
+          </section>
           {data.reminder.enabled && data.reminder.overdue && (
             <div className="notice notice-warn" role="status">
               {t('ov.overdue')}{' '}

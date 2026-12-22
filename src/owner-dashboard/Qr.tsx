@@ -17,11 +17,11 @@ export function isLocalUrl(u: string): boolean {
 
 export default function QrPage() {
   const { t } = useI18n();
-  const { data, error, loading, reload } = useLoad<{ profile: { business_name: string; business_name_hi: string | null; public_url: string | null } }>('/api/owner/profile');
+  const { data, error, loading, reload } = useLoad<{ slug:string; profile: { business_name: string; business_name_hi: string | null; public_url: string | null } }>('/api/owner/profile');
   const [svg, setSvg] = useState('');
   const [qrErr, setQrErr] = useState<string | null>(null);
   const [variant, setVariant] = useState<'a4' | 'compact'>('a4');
-  const url = data?.profile.public_url ?? '';
+  const url = data ? (import.meta.env.VITE_STOREFRONT_ORIGIN||location.origin)+'/p/'+data.slug+'/' : '';
   useEffect(() => {
     if (!url) return;
     // Real QR generation (error correction M) from the configured URL.

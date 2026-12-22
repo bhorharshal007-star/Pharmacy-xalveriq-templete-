@@ -17,7 +17,21 @@ type Profile = {
 };
 const SECTION_KEYS = ['quick_access', 'medicines_preview', 'about', 'services', 'licence_pharmacist', 'contact'] as const;
 type SectionKey = (typeof SECTION_KEYS)[number];
-const MAX_IMAGE = 600 * 1024;
+// Only decoded RGBA pixels cross the network. Files, EXIF and embedded scripts stay local.
+async function raster(file:File){
+  const image=await createImageBitmap(file);
+  try{
+    const scale=Math.min(1,380/Math.max(image.width,image.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+    const ctx=canvas.getContext('2d')!;
+    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    const header=new DataView(new ArrayBuffer(8));
+    header.setUint32(0,canvas.width);header.setUint32(4,canvas.height);
+    const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    return new Blob([header.buffer,pixels.buffer],{type:'application/x-xalveriq-rgba'});
+  }finally{image.close();}
+}
 
 /** Upload / replace / remove one image. Uploads happen immediately, outside the main form. */
 function ImageField({ label, url, endpoint, editable, wide = false, onChange }: { label: string; url: string | null; endpoint: string; editable: boolean; wide?: boolean; onChange: () => void }) {
@@ -29,11 +43,11 @@ function ImageField({ label, url, endpoint, editable, wide = false, onChange }: 
     if (!file) return;
     setMsg(null);
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return setMsg({ kind: 'error', text: t('prof.imageType') });
-    if (file.size > MAX_IMAGE) return setMsg({ kind: 'error', text: t('prof.imageSize') });
+    if (file.size > 10*1024*1024) return setMsg({ kind: 'error', text: t('prof.imageSize') });
     setBusy(true);
     const fd = new FormData();
-    fd.append('file', file);
     try {
+      fd.append('file',await raster(file),'image.rgba');
       await api(endpoint, { method: 'POST', body: fd });
       setMsg({ kind: 'ok', text: t('common.saved') });
       onChange();
@@ -118,6 +132,7 @@ export default function ProfilePage({ section }: { section: 'profile' | 'licence
   const title = section === 'profile' ? t('prof.title') : section === 'licences' ? t('prof.licences') : t('prof.pharmacists');
   return (
     <>
+      <p className="notice">Saved changes are private until reviewed in Publication History.</p>
       <PageTitle title={title} />
       {section === 'profile' && <ProfileForm />}
       {section === 'licences' && (
@@ -181,7 +196,8 @@ function ProfileForm() {
     body.default_language = p.default_language || 'en';
     body.contact_links_enabled = !!p.contact_links_enabled;
     body.show_xalveriq_credit = !!p.show_xalveriq_credit;
-    for (const k of ['site_title', 'site_description', 'map_url']) body[k] = str(k).trim();
+    for (const k of ['site_title', 'site_description', 'map_url','social_url']) body[k] = str(k).trim();
+    body.expectedUpdate=p.updated_at;
     body.sections = p.sections;
     body.hours = p.hours.filter((h) => h.days.trim());
     body.services = services
@@ -268,6 +284,7 @@ function ProfileForm() {
         <legend>{t('prof.website')}</legend>
         <div className="grid-2">
           <TextField id="pf-site_title" label={t('prof.siteTitle')} value={str('site_title')} onChange={set('site_title')} maxLength={80} />
+          <TextField id="pf-social" label="Social profile URL" value={str('social_url')} onChange={set('social_url')} maxLength={300} type="url" />
           <TextField id="pf-map_url" label={t('prof.mapUrl')} value={str('map_url')} onChange={set('map_url')} maxLength={300} type="url" />
         </div>
         <div className="field">
@@ -287,6 +304,7 @@ function ProfileForm() {
       <div className="card">
         <h2 style={{ fontSize: '1rem' }}>{t('prof.images')}</h2>
         <ImageField label={t('prof.logo')} url={(p.logo_url as string | null) ?? null} endpoint="/api/owner/media/logo" editable={editable} onChange={reload} />
+        {['cover','gallery1','gallery2'].map(slot=><ImageField key={slot} label={{cover:'Cover image',gallery1:'Gallery photo 1',gallery2:'Gallery photo 2'}[slot]??slot} url={p[slot+'_url'] as string|null} endpoint={'/api/owner/media/'+slot} editable={editable} wide onChange={reload}/>)}
         <ImageField label={t('prof.storefront')} url={(p.storefront_url as string | null) ?? null} endpoint="/api/owner/media/storefront" editable={editable} wide onChange={reload} />
         <p className="small muted" style={{ margin: 0 }}>{t('prof.imageConsent')}</p>
       </div>

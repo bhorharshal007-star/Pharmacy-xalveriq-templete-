@@ -349,7 +349,8 @@ export default function ImportPage() {
                   </label>
                 )}
                 <div className="row">
-                  <button className="btn btn-primary" onClick={confirmImport} disabled={busy || c.valid === 0 || (mode === 'replace' && !replaceOk)}>
+                  {(!!c.invalidRows||!!c.duplicateRows)&&<p role="alert">Correct invalid or duplicate rows and upload again.</p>}
+                  <button className="btn btn-primary" onClick={confirmImport} disabled={busy || !!c.invalidRows || !!c.duplicateRows || c.valid === 0 || (mode === 'replace' && !replaceOk)}>
                     {t('imp.confirm')}
                   </button>
                   <button

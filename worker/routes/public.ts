@@ -81,15 +81,16 @@ publicRoutes.get('/pharmacy/:slug/media/:id', async (c) => {
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) throw notFound('Image');
   const db = c.get('db');
   if (!(await isPubliclyReferenced(db, p.id, id))) throw notFound('Image');
-  const m = await db.first<{ mime: string; bytes: unknown }>('SELECT mime, bytes FROM media WHERE id = ? AND pharmacy_id = ?', [id, p.id]);
+  const m = await db.first<{ mime: string; bytes: unknown; object_key:string|null;size:number }>('SELECT mime, bytes, object_key,size FROM media WHERE id = ? AND pharmacy_id = ?', [id, p.id]);
   if (!m) throw notFound('Image');
-  const bytes = blobToBytes(m.bytes);
-  return new Response(bytes.slice().buffer as ArrayBuffer, {
+  const body=m.object_key?await (await c.env.MEDIA?.get(m.object_key))?.arrayBuffer():blobToBytes(m.bytes).slice().buffer;
+  if(!body)throw notFound('Image');
+  return new Response(body, {
     headers: {
       'Content-Type': m.mime,
-      'Content-Length': String(bytes.length),
+      'Content-Length': String(m.size),
       'Content-Disposition': 'inline',
-      'Cache-Control': c.get('config').mode === 'preview' ? 'private, no-store' : 'public, max-age=31536000, immutable',
+      'Cache-Control': c.get('config').mode === 'preview' ? 'private, no-store' : 'public, max-age=0, must-revalidate',
       'Content-Security-Policy': "default-src 'none'; sandbox",
       'X-Content-Type-Options': 'nosniff',
     },
@@ -173,8 +174,8 @@ export async function queryPublishedInventory(
     )
   ).map((r) => r.form);
   const markers=items.map(()=>'?').join(',');
-  const prices=items.length ? await db.all<{sku:string;ptr:number;ptc:number;basis:string;effective:string}>(
-    'SELECT sku,ptr,ptc,basis,effective FROM disclosure_snapshots WHERE publication_id=? AND sku IN ('+markers+')',
+  const prices=p.show_prices && items.length ? await db.all<{sku:string;ptc:number;basis:string;effective:string}>(
+    'SELECT sku,ptc,basis,effective FROM disclosure_snapshots WHERE publication_id=? AND sku IN ('+markers+')',
     [p.current_publication_id,...items.map(i=>String(i.sku))]) : [];
   const lookup=new Map(prices.map(({sku,...price})=>[sku,price]));
   return { items:items.map(({sku,...item})=>({...item,...(lookup.has(String(sku))?{disclosure:lookup.get(String(sku))}:{})})), total, page: params.page, pageSize: params.pageSize, forms };

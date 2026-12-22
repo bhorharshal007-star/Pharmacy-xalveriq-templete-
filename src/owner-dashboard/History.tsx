@@ -6,6 +6,7 @@ import { StatusChip } from '../public-site/MedicineSearch.tsx';
 import { can, LoadState, Message, PageTitle, useConfirm, useLoad, useSession } from './ui.tsx';
 
 interface Draft {
+  website:string[];
   prices?:{sku:string;name:string;pack:string;strength:string;manufacturer:string;ptr:number|null;ptc:number|null;oldPtr:number|null;oldPtc:number|null;basis:string;effective:string}[];
   draftRevision: number;
   currentPublicationId: string | null;
@@ -100,6 +101,7 @@ export default function HistoryPage() {
         {d && !d.hasChanges && <p>{t('pub.none')}</p>}
         {d && d.hasChanges && (
           <>
+            {!!d.website.length&&<p className="notice">Website changes for approval · {d.website.map(k=>k.replaceAll('_',' ')).join(', ')}</p>}
             <p>{t('ov.draftDetail', d.counts)}</p>
             <div className="grid-2" style={{ gap: 16 }}>
               <DiffList title={`${t('pub.added')} (${d.counts.added})`} rows={d.added.map((r) => `${r.name} ${r.strength ?? ''}`)} />
