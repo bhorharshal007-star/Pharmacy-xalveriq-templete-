@@ -132,4 +132,3 @@ try{
  console.log('FAILED',e.name,e.message.split('\n').slice(0,4).join(' ').replace(/https?:\S+/g,'url').slice(0,235),e.stack.split('\n').filter(l=>l.includes('live-check')).at(-1));
  await screenshot(owner,'failure').catch(()=>{});process.exitCode=1;
 }finally{await b.close()}
-

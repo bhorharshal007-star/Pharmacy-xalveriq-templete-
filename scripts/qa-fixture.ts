@@ -22,4 +22,3 @@ for(const table of ['pharmacies','users','memberships','profiles','pharmacists',
 writeFileSync('.data/qa.json',JSON.stringify(account));
 writeFileSync('.data/qa.sql',parts.join('\n'));
 console.log(parts.length,Object.keys(account));
-
