@@ -54,6 +54,7 @@ export default function DashboardApp() {
     return () => window.removeEventListener('xps:unauthenticated', onUnauth);
   }, [refresh]);
 
+  if(loc.pathname==='/login' && loc.hash.startsWith('#activate=')) return <Activation token={loc.hash.slice(10)}/>;
   if (!session) return <p className="container section">…</p>;
   if (!session.authenticated) {
     if (loc.pathname !== '/login') return <Navigate to={loc.pathname === '/admin' ? '/login?workspace=admin' : '/login'} replace state={{ from: loc.pathname, expired }} />;
@@ -364,3 +365,17 @@ function DashboardShell() {
   );
 }
 
+
+function Activation({token}:{token:string}){
+  const [error,setError]=useState('');
+  return <main className="container section"><h1>Set your pharmacy password</h1>
+    <form className="card stack" onSubmit={async e=>{
+      e.preventDefault();
+      const password=new FormData(e.currentTarget).get('password');
+      try{await api('/api/auth/activate',{method:'POST',json:{token,password}}); window.location.replace('/login');}
+      catch{setError('Unable to activate. Check the link or request a new one.');}
+    }}>
+      <label>New password (at least 14 characters)<input name="password" type="password" autoComplete="new-password" minLength={14} maxLength={160} required/></label>
+      {error&&<p role="alert">{error}</p>}<button className="btn btn-primary">Set password and sign in</button>
+    </form></main>;
+}

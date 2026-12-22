@@ -1,3 +1,4 @@
+import { access } from './routes/access.ts';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { AppEnv } from './types.ts';
@@ -33,6 +34,7 @@ export function createApp() {
   app.route('/api/public', publicRoutes);
   app.use('/api/owner/*', requireSession);
   app.use('/api/admin/*', requireSession);
+  app.route('/api',access);
   app.route('/api/owner', inventoryRoutes);
   app.route('/api/owner', storeRoutes);
   app.route('/api/owner', mediaRoutes);

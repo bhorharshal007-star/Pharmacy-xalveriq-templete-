@@ -43,6 +43,20 @@ export default function AdminConsole() {
       <LoadState loading={loading&&!data} error={error} onRetry={reload}/>
       {actionError&&<div className="notice notice-error" role="alert">{actionError}</div>}
       {data&&<>
+        <details className="card"><summary>Add a pharmacy</summary>
+          <form className="stack" onSubmit={async e=>{
+            e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget));
+            try{await api('/api/admin/pharmacies',{method:'POST',json:values});await open(String(values.slug));}
+            catch(err){setActionError(errorText(err,t));}
+          }}>
+            <label>Pharmacy name<input name="name" required/></label>
+            <label>Website address after /p/<input name="slug" pattern="[a-z0-9\-]{3,48}" required/></label>
+            <label>Licensed address<input name="address" required/></label>
+            <label>Template<select name="kind"><option value="retail">Retail · Sharma</option><option value="hospital">Hospital · pharmacy counter</option></select></label>
+            <button className="btn btn-primary">Create private draft</button>
+          </form>
+        </details>
+        <AccessForm slug={current.slug}/>
         <section className="admin-summary" aria-label={pick('Account summary','खाते का सारांश')}>
           <div><strong>{stores.length}</strong><span>{pick('Assigned pharmacies','सौंपी गई फ़ार्मेसियाँ')}</span></div>
           <div><strong>{totalMedicines}</strong><span>{pick('Draft medicines','ड्राफ़्ट दवाएँ')}</span></div>
@@ -62,4 +76,26 @@ export default function AdminConsole() {
       <footer className="admin-footer">{pick('Access is limited to explicitly authorised pharmacies.','पहुँच केवल स्पष्ट रूप से अधिकृत फ़ार्मेसियों तक सीमित है।')} · Powered by Xalveriq</footer>
     </div>
   </main>;
+}
+
+function AccessForm({slug}:{slug:string}){
+  const [message,setMessage]=useState('');
+  return <details className="card"><summary>Manage access for {slug}</summary>
+    <form className="stack" onSubmit={async e=>{
+      e.preventDefault();setMessage('');
+      const json=Object.fromEntries(new FormData(e.currentTarget));
+      if(!window.confirm('Confirm '+json.action+' for '+json.email+' at '+slug+'?'))return;
+      try{
+        const r=await api<{token?:string}>('/api/admin/access',{method:'POST',json});
+        setMessage(r.token?'Share privately with the verified recipient within one hour. '+location.origin+'/login#activate='+r.token:'Access updated.');
+      }catch{setMessage('Check the email and current pharmacy. Only individual accounts can be managed here.');}
+    }}>
+      <p>Verify the recipient’s identity before issuing an invitation or recovery link.</p>
+      <label>Action<select name="action"><option value="invite">Invite new owner</option><option value="recover">Reset access</option><option value="suspend">Suspend</option><option value="restore">Restore access</option></select></label>
+      <label>Owner name for invitation<input name="name"/></label>
+      <label>Account email<input name="email" type="email" required/></label>
+      <button className="btn">Confirm action</button>
+      <p role="status" style={{overflowWrap:'anywhere'}}>{message}</p>
+    </form>
+  </details>;
 }

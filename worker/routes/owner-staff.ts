@@ -1,3 +1,4 @@
+import { grant } from './access.ts';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv, Permission } from '../types.ts';
@@ -41,18 +42,20 @@ staffRoutes.post('/staff', async c => {
   const id = newId();
   const temporaryPassword = randomToken(16);
   const at = nowIso(c.get('now')());
+  const link=await grant(s.userId,s.pharmacyId,id,at);
   const demo = s.isDemo ? 1 : 0;
   try {
     await db.batch([
       {sql:'INSERT INTO users (id,email,display_name,password_hash,is_demo,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',params:[id,email,displayName,await hashPassword(temporaryPassword),demo,at,at]},
       {sql:"INSERT INTO memberships (user_id,pharmacy_id,role,permissions,created_at) VALUES (?,?,'staff',?,?)",params:[id,s.pharmacyId,JSON.stringify(permissions),at]},
+      link.stmt,
       activityStmt(s.pharmacyId,s.userId,'staff.created',{userId:id,email,permissions},at),
     ]);
   } catch (error) {
     if (/UNIQUE constraint/i.test(String(error))) throw new ApiError(409,'account_exists','This email already has an account.');
     throw error;
   }
-  return c.json({member:{id,email,displayName,permissions},temporaryPassword},201);
+  return c.json({member:{id,email,displayName,permissions},token:link.token,...(c.get("config").mode==="demo"?{temporaryPassword}:{})},201);
 });
 
 staffRoutes.patch('/staff/:id', async c => {

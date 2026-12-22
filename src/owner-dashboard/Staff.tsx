@@ -23,9 +23,9 @@ export default function StaffPage() {
   const create = async (event:FormEvent) => {
     event.preventDefault(); setBusy(true); setMessage(null); setTemporary(null);
     try {
-      const result = await api<{temporaryPassword:string}>('/api/owner/staff',{method:'POST',json:{email,displayName:name,permissions:selected}});
-      setTemporary(result.temporaryPassword); setEmail(''); setName(''); await reload();
-      setMessage({kind:'ok',text:pick('Staff account created. Share the temporary password securely and ask them to change it after signing in.','स्टाफ़ खाता बन गया। अस्थायी पासवर्ड सुरक्षित रूप से साझा करें और साइन इन के बाद इसे बदलने को कहें।')});
+      const result = await api<{token:string}>('/api/owner/staff',{method:'POST',json:{email,displayName:name,permissions:selected}});
+      setTemporary(location.origin+'/login#activate='+result.token); setEmail(''); setName(''); await reload();
+      setMessage({kind:'ok',text:pick('Share this one-hour link privately with the staff member.','यह लिंक एक घंटे के लिए मान्य है।')});
     } catch(e) {setMessage({kind:'error',text:errorText(e,t)});} finally {setBusy(false);}
   };
   return <>
@@ -33,7 +33,7 @@ export default function StaffPage() {
     <p className="muted small">{pick('Each staff member has their own sign-in. Only the owner can publish changes and manage access.','हर कर्मचारी का अपना साइन इन है। केवल मालिक बदलाव प्रकाशित कर सकते हैं और पहुँच प्रबंधित कर सकते हैं।')}</p>
     <LoadState loading={loading&&!data} error={error} onRetry={reload}/>
     {message&&<Message kind={message.kind}>{message.text}</Message>}
-    {temporary&&<div className="notice" role="status"><strong>{pick('Temporary password (shown once):','अस्थायी पासवर्ड (केवल एक बार दिखाया गया):')}</strong> <code>{temporary}</code></div>}
+    {temporary&&<div className="notice" role="status"><strong>{pick('Invitation link','आमंत्रण लिंक')}</strong> <code style={{overflowWrap:"anywhere"}}>{temporary}</code></div>}
     <div className="grid-2">
       <form className="card stack" onSubmit={create}>
         <h2>{pick('Add staff member','कर्मचारी जोड़ें')}</h2>

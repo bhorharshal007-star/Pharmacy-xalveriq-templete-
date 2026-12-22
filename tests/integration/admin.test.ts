@@ -27,3 +27,21 @@ describe('explicit platform administrator access', () => {
     expect(denied.status).toBe(404);
   });
 });
+
+it('creates an isolated draft, redeems one invitation and rejects replay and owner escalation',async()=>{
+  const t=await setup(), admin=await t.login('admin',{store:DEMO_SLUG}),owner=await t.login('owner');
+  const post=(path:string,a:typeof admin,json:object)=>t.req('/api/'+path,{method:'POST',...a,body:JSON.stringify(json)});
+  const input={name:'North test',slug:'north-test',address:'North road',kind:'retail'};
+  expect((await post('admin/pharmacies',owner,input)).status).toBe(403);
+  expect((await post('admin/pharmacies',admin,input)).status).toBe(201);
+  expect((await t.req('/api/public/pharmacy/north-test')).status).toBe(404);
+  const a=await t.login('admin',{store:'north-test'});
+  const email='north@example.invalid';
+  const grant=await t.json(await post('admin/access',a,{action:'invite',email,name:'North Owner'}));
+  const body={token:grant.token,password:crypto.randomUUID()};
+  expect((await post('auth/activate',a,body)).status).toBe(200);
+  expect((await post('auth/activate',a,body)).status).toBe(400);
+  expect((await post('auth/login',a,{email,password:body.password,store:DEMO_SLUG})).ok).toBe(false);
+  expect((await post('auth/login',a,{email,password:body.password})).status).toBe(200);
+  expect((await post('admin/access',admin,{action:'recover',email,name:''})).status).toBe(403);
+});
