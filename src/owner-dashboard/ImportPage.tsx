@@ -26,7 +26,7 @@ interface Preview {
   importId?: string;
   expiresInMinutes?: number;
   counts?: Record<string, number>;
-  samples?: { status: string; row: Row }[];
+  samples?: { previousQuantity:number|null;status: string; row: Row }[];
   missingSample?: { sku: string; name: string; strength: string | null }[];
   errors?: { rowNumber: number; field: string | null; code: string; message: string }[];
 }
@@ -309,7 +309,7 @@ export default function ImportPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {preview.samples.map(({ status, row }) => (
+                        {preview.samples.map(({ previousQuantity,status, row }) => (
                           <tr key={row.sku}>
                             <td>{row.rowNumber}</td>
                             <td>
@@ -322,7 +322,7 @@ export default function ImportPage() {
                               <span className="sub">{[row.strength, row.pack].filter(Boolean).join(' · ')}</span>
                             </td>
                             <td className="small">{row.sku}</td>
-                            <td className="num">{row.quantity ?? '—'}</td>
+                            <td className="num">{status!=='new'&&preview.mapping?.quantity?(previousQuantity??'—')+' → ':''}{preview.mapping?.quantity?(row.quantity ?? '—'):(previousQuantity??'—')}</td>
                             <td className="num">{rupees(row.mrp_paise)}</td>
                           </tr>
                         ))}

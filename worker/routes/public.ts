@@ -55,6 +55,7 @@ publicRoutes.get('/pharmacy/:slug', async (c) => {
   return c.json({
     reviewedAt, reviewDue, counter, bilingual: rule?.plan_id !== 'basic',
     sampleTypes: !!profile.is_demo && ['sample-hospital','sharma-medical-store-demo'].includes(p.slug) && !!(await getPharmacyBySlug(db,'sample-hospital')),
+    ownerOrigin: c.get('config').mode==='production'?c.get('config').allowedOrigins[0]:null,
     slug: p.slug,
     profile: shapeProfile(profile, p.slug),
     showPrices: !!p.show_prices,

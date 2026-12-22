@@ -94,7 +94,7 @@ export async function createPreview(
   let added = 0,
     updated = 0,
     unchanged = 0;
-  const samples: { status: string; row: NormalisedRow }[] = [];
+  const samples: { previousQuantity:number|null;status: string; row: NormalisedRow }[] = [];
   const fileSkus = new Set<string>();
   const key = (v:unknown) => String(v??'').normalize('NFKC').trim().toLowerCase();
   const identity = (v:{name:unknown;strength:unknown;pack:unknown})=>JSON.stringify([v.name,v.strength,v.pack].map(key));
@@ -127,7 +127,7 @@ export async function createPreview(
       unchanged++;
       status = 'unchanged';
     }
-    if (samples.length < 100) samples.push({ status, row: r });
+    if (samples.length < 100) samples.push({ previousQuantity:typeof e?.quantity==="number"?e.quantity:null,status, row: r });
   }
   const missing = existing.filter((e) => e.active && !fileSkus.has(e.sku));
   const counts = {

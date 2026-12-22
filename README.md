@@ -1,3 +1,7 @@
+# Shared Cloudflare deployment
+
+Start with [the audit and architecture](docs/live-plan.md) and [API, security and operations](docs/operations.md). The current shared deployment is **staging only**. The older demo notes below cover separate local or frozen demonstrations. Do not follow those deployment paths for multi-tenant service.
+
 # Xalveriq Pharmacy Solutions
 
 A reusable pharmacy website + owner dashboard from Xalveriq. Customers check medicine availability, licence and pharmacist details. Owners upload stock files (CSV/Excel), review a **private draft**, and **publish** when ready. Every publication is kept, so they can roll back.

@@ -247,7 +247,7 @@ function Shell() {
                 ? 'http://127.0.0.1:5178/industries/pharmacy/' : 'https://xalveriq.vercel.app/industries/pharmacy/'}>
                 {pick('Get a website for your pharmacy','अपनी फ़ार्मेसी के लिए वेबसाइट देखें')}</a>}
               <Link to="/privacy">{t('nav.privacy')}</Link>
-              <Link to="/login">{t('footer.ownerLogin')}</Link>
+              <a href={(store?.ownerOrigin??'')+'/login'}>{t('footer.ownerLogin')}</a>
             </p>
           </div>
         </footer>

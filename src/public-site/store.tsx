@@ -42,6 +42,7 @@ export interface PublicProfile {
 }
 export type SectionKey = 'quick_access' | 'medicines_preview' | 'about' | 'services' | 'licence_pharmacist' | 'contact';
 export interface PublicStore {
+  ownerOrigin?:string|null;
   slug: string;
   profile: PublicProfile;
   showPrices: boolean;

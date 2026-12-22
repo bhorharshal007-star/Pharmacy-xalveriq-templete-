@@ -227,17 +227,17 @@ inventoryRoutes.post('/inventory/bulk', async (c) => {
   const { ids, action } = parsed.data;
   const at = nowIso(c.get('now')());
   const db = c.get('db');
-  const ph = ids.map(() => '?').join(',');
-  const before = await db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory_items WHERE pharmacy_id = ? AND id IN (${ph})`, [s.pharmacyId, ...ids]);
+  const idList=JSON.stringify(ids);
+  const before = await db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM inventory_items WHERE pharmacy_id = ? AND id IN (SELECT value FROM json_each(?))`, [s.pharmacyId, idList]);
   await db.batch([
     action === 'mark_out_of_stock'
       ? {
-          sql: `UPDATE inventory_items SET quantity = 0, availability = 'out_of_stock', updated_at = ? WHERE pharmacy_id = ? AND id IN (${ph})`,
-          params: [at, s.pharmacyId, ...ids],
+          sql: `UPDATE inventory_items SET quantity = 0, availability = 'out_of_stock', updated_at = ? WHERE pharmacy_id = ? AND id IN (SELECT value FROM json_each(?))`,
+          params: [at, s.pharmacyId, idList],
         }
       : {
-          sql: `UPDATE inventory_items SET active = ?, updated_at = ? WHERE pharmacy_id = ? AND id IN (${ph})`,
-          params: [action === 'archive' ? 0 : 1, at, s.pharmacyId, ...ids],
+          sql: `UPDATE inventory_items SET active = ?, updated_at = ? WHERE pharmacy_id = ? AND id IN (SELECT value FROM json_each(?))`,
+          params: [action === 'archive' ? 0 : 1, at, s.pharmacyId, idList],
         },
     { sql: 'UPDATE pharmacies SET draft_revision = draft_revision + 1, updated_at = ? WHERE id = ?', params: [at, s.pharmacyId] },
     activityStmt(s.pharmacyId, s.userId, `inventory.bulk_${action}`, { count: before?.n ?? 0 }, at),
@@ -257,7 +257,10 @@ inventoryRoutes.get('/draft', async (c) => {
   const prices = disclosureTools ? await db.all(
     'SELECT i.sku,i.name,i.pack,i.strength,i.manufacturer,d.ptr,d.ptc,d.basis,d.effective,old.ptr oldPtr,old.ptc oldPtc FROM inventory_items i LEFT JOIN disclosure_drafts d ON d.pharmacy_id=i.pharmacy_id AND d.sku=i.sku LEFT JOIN disclosure_snapshots old ON old.publication_id=? AND old.sku=i.sku WHERE i.pharmacy_id=? AND i.active=1 ORDER BY i.name',
     [p.current_publication_id,s.pharmacyId]) : undefined;
-  return c.json({ prices, draftRevision: p.draft_revision, currentPublicationId: p.current_publication_id, activeCount, ...diff });
+  const websitePreview=s.role==='staff'?null:await db.first<{profile:string;licences:string;pharmacists:string}>('SELECT profile,licences,pharmacists FROM site_drafts WHERE pharmacy_id=?',[s.pharmacyId]);
+  return c.json({ websitePreview:websitePreview?{
+    profile:JSON.parse(websitePreview.profile),licences:JSON.parse(websitePreview.licences),pharmacists:JSON.parse(websitePreview.pharmacists)
+  }:null, prices, draftRevision: p.draft_revision, currentPublicationId: p.current_publication_id, activeCount, ...diff });
 });
 
 const publishSchema = z

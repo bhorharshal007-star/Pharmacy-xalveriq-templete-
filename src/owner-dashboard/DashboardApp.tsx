@@ -239,6 +239,7 @@ const MENU: { group: MessageKey; items: [string, MessageKey, ReactNode][] }[] = 
     group: 'dash.group.store',
     items: [
       ['/dashboard/profile', 'dash.profile', <IconStore key="i" />],
+      ['/dashboard/appearance', 'dash.appearance', <IconSettings key="appearance" />],
       ['/dashboard/licence', 'dash.licence', <IconBadge key="i" />],
       ['/dashboard/pharmacist', 'dash.pharmacist', <IconUser key="i" />],
       ['/dashboard/disclosures', 'dash.disclosures', <IconChecklist key="i" />],
@@ -347,6 +348,7 @@ function DashboardShell() {
               <Route path="inventory/new" element={<InventoryPage startNew />} />
               <Route path="import" element={<ImportPage />} />
               <Route path="history" element={<HistoryPage />} />
+              <Route path="appearance" element={<ProfilePage section="profile" appearance />} />
               <Route path="profile" element={<ProfilePage section="profile" />} />
               <Route path="licence" element={<ProfilePage section="licences" />} />
               <Route path="pharmacist" element={<ProfilePage section="pharmacists" />} />

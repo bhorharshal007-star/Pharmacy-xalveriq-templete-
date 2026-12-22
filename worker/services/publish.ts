@@ -26,7 +26,9 @@ export async function draftDiff(db: Db, pharmacyId: string, publicationId: strin
   );
   const changed = await db.all<Record<string, unknown>>(
     `SELECT i.sku, i.name, i.strength, p.availability AS old_availability, i.availability AS new_availability,
-            p.mrp_paise AS old_mrp_paise, i.mrp_paise AS new_mrp_paise
+            p.mrp_paise AS old_mrp_paise, i.mrp_paise AS new_mrp_paise,
+            p.composition old_composition,i.composition new_composition,p.manufacturer old_manufacturer,i.manufacturer new_manufacturer,
+            p.selling_paise old_price,i.selling_paise new_price
        FROM inventory_items i JOIN published_inventory_items p ON p.publication_id = ? AND p.sku = i.sku
       WHERE i.pharmacy_id = ? AND i.active = 1 AND (${changedCond})
       ORDER BY i.name`,

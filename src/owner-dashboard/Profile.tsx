@@ -4,6 +4,7 @@ import { api, errorText } from '../lib/api.ts';
 import { can, LoadState, Message, PageTitle, TextField, useConfirm, useLoad, useSession } from './ui.tsx';
 
 interface Hours {
+  note?:string;
   days: string;
   open: string;
   close: string;
@@ -127,14 +128,14 @@ const CONTACT_FIELDS: [string, MessageKey, number, string][] = [
   ['public_url', 'prof.publicUrl', 300, 'url'],
 ];
 
-export default function ProfilePage({ section }: { section: 'profile' | 'licences' | 'pharmacists' }) {
+export default function ProfilePage({ section,appearance=false }: { appearance?:boolean;section: 'profile' | 'licences' | 'pharmacists' }) {
   const { t } = useI18n();
   const title = section === 'profile' ? t('prof.title') : section === 'licences' ? t('prof.licences') : t('prof.pharmacists');
   return (
     <>
       <p className="notice">Saved changes are private until reviewed in Publication History.</p>
-      <PageTitle title={title} />
-      {section === 'profile' && <ProfileForm />}
+      <PageTitle title={appearance?t('dash.appearance'):title} />
+      {section === 'profile' && <ProfileForm appearance={appearance}/>}
       {section === 'licences' && (
         <RecordList
           kind="licences"
@@ -166,11 +167,13 @@ export default function ProfilePage({ section }: { section: 'profile' | 'licence
   );
 }
 
-function ProfileForm() {
+function ProfileForm({appearance}:{appearance:boolean}) {
   const { t } = useI18n();
   const { user } = useSession();
   const { data, error, loading, reload } = useLoad<{ profile: Profile }>('/api/owner/profile');
   const [p, setP] = useState<Profile | null>(null);
+  const ready=!!p;
+  useEffect(()=>{if(appearance&&ready)document.getElementById('appearance')?.scrollIntoView({block:'start'});},[appearance,ready]);
   const [services, setServices] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -256,6 +259,7 @@ function ProfileForm() {
               <label htmlFor={`h-c-${i}`}>{t('prof.close')}</label>
               <input id={`h-c-${i}`} type="time" value={h.close} onChange={(e) => setHours(i, 'close', e.target.value)} />
             </div>
+            <label>Weekly holiday or note<input maxLength={80} value={h.note??''} onChange={e=>setHours(i,'note',e.target.value)}/></label>
             <button type="button" className="btn btn-small btn-danger" onClick={() => setP({ ...p, hours: p.hours.filter((_, j) => j !== i) })}>
               {t('prof.remove')}
             </button>
@@ -280,7 +284,7 @@ function ProfileForm() {
           <textarea id="pf-about-hi" lang="hi" maxLength={1500} value={str('about_hi')} onChange={(e) => set('about_hi')(e.target.value)} />
         </div>
       </fieldset>
-      <fieldset className="card" disabled={!editable}>
+      <fieldset id="appearance" className="card" style={{scrollMarginTop:85}} disabled={!editable}>
         <legend>{t('prof.website')}</legend>
         <div className="grid-2">
           <TextField id="pf-site_title" label={t('prof.siteTitle')} value={str('site_title')} onChange={set('site_title')} maxLength={80} />

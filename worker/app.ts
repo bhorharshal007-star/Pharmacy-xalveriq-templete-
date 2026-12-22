@@ -18,6 +18,14 @@ import { IMPORT_LIMITS } from './services/import-parse.ts';
 export function createApp() {
   const app = new Hono<AppEnv>();
   app.use('*', securityHeaders);
+  app.use('*', async (c,next)=>{
+    const key=c.req.header('cf-connecting-ip')??c.env.clientIp??'unknown';
+    if(c.env.REQUEST_LIMIT && !(await c.env.REQUEST_LIMIT.limit({key})).success){
+      c.header('Retry-After','60');
+      return c.json({error:{code:'rate_limit',message:'Please wait one minute and retry.'}},429);
+    }
+    return next();
+  });
   app.use('*', contextMiddleware);
   app.use('/api/owner/import/preview', bodyLimit({ maxSize: IMPORT_LIMITS.maxFileBytes + 64 * 1024, onError: (c) => c.json({ error: { code: 'file_too_large', message: 'Files must be 5 MB or smaller' } }, 413) }));
   const isImageUpload = (path: string, method: string) => method === 'POST' && /^\/api\/owner\/(media\/(logo|storefront|cover|gallery1|gallery2)|pharmacists\/[^/]+\/photo)$/.test(path);

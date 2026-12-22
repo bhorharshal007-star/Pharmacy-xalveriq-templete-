@@ -240,3 +240,13 @@ test('administrator signs in, sees only assigned stores and publishes to one sto
   await page.goto('/medicines?q=Administrator+publication+sample');
   await expect(page.locator('tbody tr')).toHaveCount(1);
 });
+
+test('recovers from an unavailable catalogue without showing invented stock',async({page})=>{
+  await page.route('**/api/public/pharmacy/sharma-medical-store-demo',route=>route.fulfill({status:503,json:{error:{code:'unavailable',message:'Offline'}}}));
+  await page.goto('/medicines');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('tbody tr')).toHaveCount(0);
+  await page.unroute('**/api/public/pharmacy/sharma-medical-store-demo');
+  await page.locator('#main button').first().click();
+  await expect(page.locator('tbody tr').first()).toBeVisible();
+});

@@ -7,6 +7,7 @@ import { can, LoadState, Message, PageTitle, useConfirm, useLoad, useSession } f
 
 interface Draft {
   website:string[];
+  websitePreview?:{profile:Record<string,string>;pharmacists:Record<string,string>[];licences:Record<string,string>[]};
   prices?:{sku:string;name:string;pack:string;strength:string;manufacturer:string;ptr:number|null;ptc:number|null;oldPtr:number|null;oldPtc:number|null;basis:string;effective:string}[];
   draftRevision: number;
   currentPublicationId: string | null;
@@ -15,7 +16,7 @@ interface Draft {
   counts: { added: number; removed: number; changed: number };
   added: { sku: string; name: string; strength: string | null }[];
   removed: { sku: string; name: string; strength: string | null }[];
-  changed: { sku: string; name: string; strength: string | null; old_availability: string; new_availability: string; old_mrp_paise: number | null; new_mrp_paise: number | null }[];
+  changed: { sku: string; name: string; strength: string | null; old_manufacturer:string; new_manufacturer:string;old_composition:string;new_composition:string;old_price:number|null;new_price:number|null;old_availability: string; new_availability: string; old_mrp_paise: number | null; new_mrp_paise: number | null }[];
 }
 interface Pubs {
   currentPublicationId: string | null;
@@ -75,6 +76,15 @@ export default function HistoryPage() {
       <section className="card stack">
         <h2>{t('pub.draftTitle')}</h2>
         <LoadState loading={draft.loading && !d} error={draft.error} onRetry={draft.reload} />
+        {d?.websitePreview&&<details className="card"><summary>Preview website details and photographs</summary>
+          <h3>{d.websitePreview.profile.business_name}</h3>
+          <p>{[d.websitePreview.profile.address_line,d.websitePreview.profile.phone,d.websitePreview.profile.email].filter(Boolean).join(' · ')}</p>
+          <p>{d.websitePreview.profile.about}</p>
+          {(JSON.parse(d.websitePreview.profile.hours_json) as Record<string,string>[]).map((h,i)=><p key={i}>{h.days} · {h.open} – {h.close} {h.note}</p>)}
+          {['logo','storefront','cover','gallery1','gallery2'].map(k=>d.websitePreview?.profile[k+'_media_id']&&<img key={k} src={'/api/owner/image/'+d.websitePreview.profile[k+'_media_id']} width={110} alt={k}/>)}
+          {d.websitePreview.pharmacists.map((r,i)=><p key={i}>{r.photo_media_id&&<img width={90} src={'/api/owner/image/'+r.photo_media_id} alt={r.name}/>} {[r.name,r.registration_number,r.registration_authority,r.qualification].filter(Boolean).join(' · ')}</p>)}
+          {d.websitePreview.licences.map((r,i)=><p key={i}>{Object.values(r).filter(Boolean).join(' · ')}</p>)}
+        </details>}
         {d?.prices && <details><summary>Review counter prices ({d.prices.length})</summary>
           {d.prices.map(i=><form className="card stack" key={i.sku+'-'+d.draftRevision} onSubmit={async e=>{
             e.preventDefault();
@@ -119,6 +129,9 @@ export default function HistoryPage() {
                         <tr key={c.sku}>
                           <td>
                             {c.name} <span className="sub">{c.strength}</span>
+                            {c.old_composition!==c.new_composition&&<span className="sub">Composition · {c.old_composition||'—'} → {c.new_composition||'—'}</span>}
+                            {c.old_manufacturer!==c.new_manufacturer&&<span className="sub">Manufacturer · {c.old_manufacturer||'—'} → {c.new_manufacturer||'—'}</span>}
+                            {c.old_price!==c.new_price&&<span className="sub">Price · {rupees(c.old_price)} → {rupees(c.new_price)}</span>}
                           </td>
                           <td>
                             <StatusChip value={c.old_availability} /> → <StatusChip value={c.new_availability} />

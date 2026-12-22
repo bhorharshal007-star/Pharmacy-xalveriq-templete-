@@ -5,6 +5,7 @@ export type AppMode = 'demo' | 'preview' | 'production';
 /** Raw bindings: Workers passes D1 as `DB`; the Node server and tests pass a ready `db` adapter. */
 export interface Bindings {
   STAGING_D1_MEDIA?:string;
+  REQUEST_LIMIT?:import('@cloudflare/workers-types').RateLimit;
   MEDIA?: import('@cloudflare/workers-types').R2Bucket;
   DB?: unknown;
   db?: Db;
