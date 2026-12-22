@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { AppEnv } from '../types.ts';
-import { getPharmacyBySlug, PUBLIC_PROFILE_COLUMNS, safeJson, currentPublication } from '../services/pharmacy.ts';
+import { getPharmacyBySlug, safeJson, currentPublication } from '../services/pharmacy.ts';
 import { queryPublishedInventory } from './public.ts';
 import { AVAILABILITY } from '../services/inventory.ts';
 
@@ -20,7 +20,7 @@ basicRoutes.get('/', async (c) => {
   const db = c.get('db');
   const p = await getPharmacyBySlug(db, cfg.defaultStoreSlug);
   if (!p) return c.text('Not found', 404);
-  const prof = (await db.first<Record<string, unknown>>(`SELECT ${PUBLIC_PROFILE_COLUMNS.join(', ')} FROM profiles WHERE pharmacy_id = ?`, [p.id])) ?? {};
+  const prof=JSON.parse((await db.first<{profile:string}>('SELECT profile FROM site_versions WHERE pharmacy_id=? AND publication_id=?',[p.id,p.current_publication_id]))?.profile??'{}') as Record<string,unknown>;
   const q = (c.req.query('q') ?? '').slice(0, 80);
   const page = Math.max(1, Math.min(500, Number(c.req.query('page')) || 1));
   const availability = AVAILABILITY.includes(c.req.query('availability') as never) ? (c.req.query('availability') as (typeof AVAILABILITY)[number]) : undefined;

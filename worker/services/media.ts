@@ -21,26 +21,18 @@ export function detectImage(b: Uint8Array): ImageMime | null {
 /** Public URL of a stored image. The id changes on every upload, so responses can be cached immutably. */
 export const mediaUrl = (slug: string, id: string | null | undefined) => (id ? `/api/public/pharmacy/${slug}/media/${id}` : null);
 
-/** Removes media rows of a store that are no longer referenced by its profile or pharmacists. */
-export function orphanCleanup(pharmacyId: string): Stmt {
-  return {
-    sql: `DELETE FROM media WHERE pharmacy_id = ?
-            AND id NOT IN (SELECT logo_media_id FROM profiles WHERE pharmacy_id = ? AND logo_media_id IS NOT NULL)
-            AND id NOT IN (SELECT storefront_media_id FROM profiles WHERE pharmacy_id = ? AND storefront_media_id IS NOT NULL)
-            AND id NOT IN (SELECT photo_media_id FROM pharmacists WHERE pharmacy_id = ? AND photo_media_id IS NOT NULL)`,
-    params: [pharmacyId, pharmacyId, pharmacyId, pharmacyId],
-  };
+/** Retain every previously approved asset for rollback. */
+export function orphanCleanup(pharmacyId:string):Stmt {
+  return {sql:`DELETE FROM media WHERE pharmacy_id=? AND object_key IS NULL
+    AND NOT EXISTS (SELECT 1 FROM site_versions s WHERE s.pharmacy_id=media.pharmacy_id AND (instr(s.profile,media.id)>0 OR instr(s.pharmacists,media.id)>0))
+    AND NOT EXISTS (SELECT 1 FROM profiles f WHERE f.pharmacy_id=media.pharmacy_id AND media.id IN (f.logo_media_id,f.storefront_media_id,f.cover_media_id,f.gallery1_media_id,f.gallery2_media_id))
+    AND NOT EXISTS (SELECT 1 FROM pharmacists h WHERE h.pharmacy_id=media.pharmacy_id AND h.photo_media_id=media.id)`,params:[pharmacyId]};
 }
-
-/** True when the image is referenced by something that is visible on the public site of this store. */
-export async function isPubliclyReferenced(db: Db, pharmacyId: string, mediaId: string): Promise<boolean> {
-  const r = await db.first<{ n: number }>(
-    `SELECT
-       (SELECT COUNT(*) FROM profiles WHERE pharmacy_id = ? AND (logo_media_id = ? OR storefront_media_id = ?)) +
-       (SELECT COUNT(*) FROM pharmacists WHERE pharmacy_id = ? AND is_public = 1 AND photo_media_id = ?) AS n`,
-    [pharmacyId, mediaId, mediaId, pharmacyId, mediaId],
-  );
-  return (r?.n ?? 0) > 0;
+export async function isPubliclyReferenced(db:Db,pharmacyId:string,mediaId:string) {
+  return !!await db.first(`SELECT 1 FROM site_versions v JOIN pharmacies p ON p.current_publication_id=v.publication_id AND p.id=v.pharmacy_id
+    WHERE p.id=? AND p.status='active' AND (? IN (json_extract(profile,'$.logo_media_id'),json_extract(profile,'$.storefront_media_id'),
+    json_extract(profile,'$.gallery1_media_id'),json_extract(profile,'$.gallery2_media_id'),json_extract(profile,'$.cover_media_id'))
+    OR EXISTS (SELECT 1 FROM json_each(v.pharmacists) WHERE json_extract(value,'$.photo_media_id')=?))`,[pharmacyId,mediaId,mediaId]);
 }
 
 /** D1 returns BLOBs as number arrays or ArrayBuffers; Node SQLite returns Uint8Array. */

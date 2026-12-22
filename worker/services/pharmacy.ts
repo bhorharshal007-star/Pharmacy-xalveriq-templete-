@@ -22,8 +22,8 @@ export interface PharmacyRow {
 }
 export async function getPharmacyBySlug(db: Db, slug: string): Promise<PharmacyRow | null> {
   return db.first<PharmacyRow>(
-    `SELECT id, slug, status, current_publication_id, draft_revision, show_prices, low_stock_threshold
-       FROM pharmacies WHERE slug = ? AND status = 'active'`,
+    `SELECT p.id, slug, status, current_publication_id, draft_revision, v.show_prices, low_stock_threshold
+       FROM pharmacies p JOIN site_versions v ON v.publication_id=p.current_publication_id AND v.pharmacy_id=p.id WHERE slug = ? AND status = 'active'`,
     [slug],
   );
 }
@@ -38,6 +38,7 @@ export async function getPharmacyById(db: Db, id: string): Promise<PharmacyRow> 
 
 /** Explicit allowlist of profile columns safe for the public site. private_notes is never selected. */
 export const PUBLIC_PROFILE_COLUMNS = [
+  'social_url',
   'is_demo',
   'business_name',
   'business_name_hi',
@@ -79,6 +80,7 @@ export function shapeProfile(row: Record<string, unknown>, slug: string) {
   out.sections = parseSections(row.sections_json as string);
   out.logo_url = mediaUrl(slug, row.logo_media_id as string | null);
   out.storefront_url = mediaUrl(slug, row.storefront_media_id as string | null);
+  for(const slot of ['cover','gallery1','gallery2']) out[slot+'_url']=mediaUrl(slug,row[slot+'_media_id'] as string|null);
   delete out.hours_json;
   delete out.services_json;
   delete out.sections_json;

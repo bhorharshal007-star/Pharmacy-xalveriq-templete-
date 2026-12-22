@@ -101,6 +101,7 @@ describe('profile, disclosures, settings', () => {
     const t = await setup();
     const { cookie, csrf } = await t.login();
     expect((await t.req('/api/owner/profile', { method: 'PATCH', cookie, csrf, body: JSON.stringify({ tagline: 'नया टैगलाइन — test' }) })).status).toBe(200);
+    await t.publish({cookie,csrf});
     const pubProfile = await t.json<{ profile: { tagline: string } }>(await t.req(`/api/public/pharmacy/${DEMO_SLUG}`));
     expect(pubProfile.profile.tagline).toBe('नया टैगलाइन — test');
     expect((await t.req('/api/owner/profile', { method: 'PATCH', cookie, csrf, body: JSON.stringify({ directions_url: 'javascript:alert(1)' }) })).status).toBe(400);
@@ -139,6 +140,7 @@ describe('profile, disclosures, settings', () => {
     const t = await setup();
     const { cookie, csrf } = await t.login();
     await t.req('/api/owner/settings', { method: 'PATCH', cookie, csrf, body: JSON.stringify({ show_prices: false }) });
+    await t.publish({cookie,csrf});
     const inv = await t.json<{ items: { mrp_paise: number | null }[] }>(await t.req(`/api/public/pharmacy/${DEMO_SLUG}/inventory`));
     expect(inv.items.every((i) => i.mrp_paise === null)).toBe(true);
   });

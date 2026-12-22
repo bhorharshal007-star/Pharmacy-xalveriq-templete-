@@ -27,7 +27,12 @@ export async function setup(envOverrides: Partial<Bindings> = {}) {
     return { cookie, csrf: csrfToken };
   };
   const json = async <T = Record<string, unknown>>(res: Response) => (await res.json()) as T;
-  return { db, raw, app, env, req, login, json, seeded };
+  const publish = async (a:Awaited<ReturnType<typeof login>>)=>{
+    const draft=await json(await req('/api/owner/draft',a));
+    const r=await req('/api/owner/publications',{...a,method:'POST',body:JSON.stringify({expectedRevision:draft.draftRevision,expectedPublicationId:draft.currentPublicationId,confirm:true})});
+    if(r.status!==201)throw Error(await r.text());
+  };
+  return { db, raw, app, env, req, login, json, seeded, publish };
 }
 
 export function uploadForm(name: string, content: Uint8Array | string, extra: Record<string, string> = {}) {

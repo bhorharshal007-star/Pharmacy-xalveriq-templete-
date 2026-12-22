@@ -46,7 +46,8 @@ export function createApp() {
       return c.json({ error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } }, err.status as 400);
     }
     // Log server-side without request bodies (may contain passwords or stock data); never leak stack traces.
-    console.error(`[error] ${c.req.method} ${c.req.path}:`, err instanceof Error ? err.message : String(err));
+    if (/CHECK constraint failed.*publish_guard/i.test(String(err))) return c.json({error:{code:'edit_conflict',message:'The draft has changed. Reload and review again.'}},409);
+    console.error(JSON.stringify({event:'request_error',method:c.req.method,name:err.name}));
     return c.json({ error: { code: 'internal_error', message: 'Something went wrong. Please try again.' } }, 500);
   });
   return app;

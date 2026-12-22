@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppEnv } from '../types.ts';
 import { ApiError, notFound, zodToApiError } from '../lib/http.ts';
-import { currentPublication, getPharmacyBySlug, PUBLIC_PROFILE_COLUMNS, shapeProfile, type PharmacyRow } from '../services/pharmacy.ts';
+import { getPharmacyBySlug, shapeProfile, type PharmacyRow } from '../services/pharmacy.ts';
 import { lastReview, policy } from '../services/policy.ts';
 import { asciiLower, AVAILABILITY } from '../services/inventory.ts';
 import { blobToBytes, isPubliclyReferenced, mediaUrl } from '../services/media.ts';
@@ -10,7 +10,7 @@ import { blobToBytes, isPubliclyReferenced, mediaUrl } from '../services/media.t
 export const publicRoutes = new Hono<AppEnv>();
 
 const slugRe = /^[a-z0-9-]{3,48}$/;
-const RESPONSE_VERSION = 'r4';
+const RESPONSE_VERSION = 'r5';
 
 /** Resolves a public store. In preview mode only signed-in members of that store may view it (noindex is not access control). */
 async function resolveStore(c: Context<AppEnv>): Promise<PharmacyRow> {
@@ -41,12 +41,11 @@ publicRoutes.get('/config', (c) => {
 publicRoutes.get('/pharmacy/:slug', async (c) => {
   const p = await resolveStore(c);
   const db = c.get('db');
-  const profile = await db.first<Record<string, unknown>>(
-    `SELECT ${PUBLIC_PROFILE_COLUMNS.join(', ')} FROM profiles WHERE pharmacy_id = ?`,
-    [p.id],
-  );
-  if (!profile) throw notFound('Pharmacy');
-  const pub = await currentPublication(db, p.id);
+  const pub=await db.first<{profile:string;id:string;version_no:number;created_at:string;item_count:number}>(
+    'SELECT v.profile,b.id,b.version_no,b.created_at,b.item_count FROM site_versions v JOIN inventory_publications b ON b.id=v.publication_id WHERE v.pharmacy_id=? AND v.publication_id=?',[p.id,p.current_publication_id]);
+  if(!pub) throw notFound('Publication');
+  const profile=JSON.parse(pub.profile);
+  profile.updated_at=pub.created_at;
   const rule = await policy(db,p.id);
   const reviewedAt = await lastReview(db,p.id,pub?.id ?? null);
   const interval = await db.first<{interval_days:number}>('SELECT interval_days FROM reminder_settings WHERE pharmacy_id=?',[p.id]);
@@ -64,9 +63,15 @@ publicRoutes.get('/pharmacy/:slug', async (c) => {
 });
 
 publicRoutes.get('/pharmacy/:slug/publication', async (c) => {
-  const p = await resolveStore(c);
-  const pub = await currentPublication(c.get('db'), p.id);
-  return c.json({ publication: pub ? { version: pub.version_no, publishedAt: pub.created_at, itemCount: pub.item_count } : null });
+  if(c.get('config').mode==='preview') await resolveStore(c);
+  const pub=await c.get('db').first<{version_no:number;created_at:string;item_count:number;reviewed:string|null;days:number}>(
+    `SELECT b.version_no,b.created_at,b.item_count,
+       (SELECT MAX(reviewed_at) FROM stock_reviews WHERE pharmacy_id=p.id AND publication_id=b.id) reviewed,
+       r.interval_days days FROM pharmacies p JOIN inventory_publications b ON b.id=p.current_publication_id AND b.pharmacy_id=p.id
+       LEFT JOIN reminder_settings r ON r.pharmacy_id=p.id WHERE p.slug=? AND p.status='active'`,[c.req.param('slug')]);
+  if(!pub) throw notFound('Publication');
+  c.header('Cache-Control','no-store');
+  return c.json({publication:{version:pub.version_no,publishedAt:pub.created_at,itemCount:pub.item_count},reviewedAt:pub.reviewed,days:pub.days});
 });
 
 /** Owner-uploaded images, served only while referenced by public profile data. */
@@ -94,18 +99,12 @@ publicRoutes.get('/pharmacy/:slug/media/:id', async (c) => {
 publicRoutes.get('/pharmacy/:slug/disclosures', async (c) => {
   const p = await resolveStore(c);
   const db = c.get('db');
-  const licences = await db.all(
-    `SELECT licence_number, licence_type, holder_name, premises, authority, valid_until, status_note
-       FROM licences WHERE pharmacy_id = ? AND is_public = 1 ORDER BY sort_order, licence_number`,
-    [p.id],
-  );
-  const pharmacists = await db.all(
-    `SELECT name, registration_number, registration_authority, qualification, photo_media_id
-       FROM pharmacists WHERE pharmacy_id = ? AND is_public = 1 ORDER BY sort_order, name`,
-    [p.id],
-  );
+  const site=await db.first<{licences:string;pharmacists:string}>('SELECT licences,pharmacists FROM site_versions WHERE publication_id=? AND pharmacy_id=?',[p.current_publication_id,p.id]);
+  if(!site) throw notFound('Publication');
+  const pharmacists:Record<string,unknown>[]=JSON.parse(site.pharmacists);
+  c.header('Cache-Control','no-store');
   return c.json({
-    licences,
+    licences: JSON.parse(site.licences),
     pharmacists: pharmacists.map(({ photo_media_id, ...rest }) => ({ ...rest, photo_url: mediaUrl(p.slug, photo_media_id as string | null) })),
   });
 });
@@ -162,7 +161,7 @@ export async function queryPublishedInventory(
   const priceCol = p.show_prices ? 'selling_paise, mrp_paise' : 'NULL AS selling_paise, NULL AS mrp_paise';
   const firstHindi = /[ऀ-ॿ]/u.test(raw) && params.sort === 'name' ? "CASE WHEN name GLOB '*[ऀ-ॿ]*' THEN 0 ELSE 1 END, " : '';
   const items = await db.all(
-    `SELECT sku,name, composition, strength, pack, form, manufacturer, availability, ${priceCol}
+    `SELECT sku,generic_name,category,name, composition, strength, pack, form, manufacturer, availability, ${priceCol}
        FROM published_inventory_items WHERE ${w}
       ORDER BY ${firstHindi}${PUBLIC_SORT[p.show_prices ? params.sort : params.sort.startsWith('mrp') ? 'name' : params.sort]} LIMIT ? OFFSET ?`,
     [...args, params.pageSize, (params.page - 1) * params.pageSize],

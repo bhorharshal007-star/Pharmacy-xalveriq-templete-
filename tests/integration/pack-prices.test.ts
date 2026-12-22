@@ -25,5 +25,7 @@ it('publishes the approved selling price independently of MRP and respects price
   expect((await publish()).ok).toBe(true);
   expect((await read())[0].selling_paise).toBe(0);
   await t.db.run('UPDATE pharmacies SET show_prices=0 WHERE id=?',[t.seeded.storeA]);
+  expect((await read())[0].mrp_paise).toBe(2500);
+  expect((await publish()).ok).toBe(true);
   expect((await read())[0]).toMatchObject({mrp_paise:null,selling_paise:null});
 });

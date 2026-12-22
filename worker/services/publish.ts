@@ -4,7 +4,7 @@ import { ApiError } from '../lib/http.ts';
 import { newId } from '../lib/crypto.ts';
 import { activityStmt } from './activity.ts';
 
-const COMPARE = ['name', 'composition', 'strength', 'pack', 'form', 'manufacturer', 'availability', 'selling_paise', 'mrp_paise'] as const;
+const COMPARE = ['generic_name','category','name', 'composition', 'strength', 'pack', 'form', 'manufacturer', 'availability', 'selling_paise', 'mrp_paise'] as const;
 
 /** Difference between the private working inventory (draft) and the currently published snapshot. */
 export async function draftDiff(db: Db, pharmacyId: string, publicationId: string | null, sampleLimit = 50) {
@@ -37,9 +37,18 @@ export async function draftDiff(db: Db, pharmacyId: string, publicationId: strin
     JOIN store_policy r ON r.pharmacy_id=i.pharmacy_id AND r.require_prices=1
     LEFT JOIN disclosure_snapshots s ON s.publication_id=? AND d.sku=s.sku
     WHERE d.pharmacy_id=? AND (d.ptr IS NOT s.ptr OR d.ptc IS NOT s.ptc OR d.basis IS NOT s.basis OR d.effective IS NOT s.effective)`,[pub,pharmacyId]);
+  const site = await db.first<Record<string,string>>(
+    'SELECT d.*,s.profile old_profile,s.licences old_licences,s.pharmacists old_pharmacists,s.show_prices old_show_prices FROM site_drafts d LEFT JOIN site_versions s ON s.publication_id=? AND s.pharmacy_id=d.pharmacy_id WHERE d.pharmacy_id=?',[pub,pharmacyId]);
+  const website:string[] = [];
+  if(site){
+    const before=JSON.parse(site.old_profile||'{}'), after=JSON.parse(site.profile);
+    for(const key of Object.keys(after)) if(before[key]!==after[key]) website.push(key);
+    for(const key of ['licences','pharmacists','show_prices']) if(site[key]!==site['old_'+key]) website.push(key);
+  }
   return {
+    website,
     counts: { added: added.length, removed: removed.length, changed: changed.length },
-    hasChanges: added.length + removed.length + changed.length + (priceChanges?.n ?? 0) > 0,
+    hasChanges: website.length>0 || added.length + removed.length + changed.length + (priceChanges?.n ?? 0) > 0,
     added: added.slice(0, sampleLimit),
     removed: removed.slice(0, sampleLimit),
     changed: changed.slice(0, sampleLimit),
@@ -77,11 +86,12 @@ export async function publishDraft(
         params: [id, pharmacyId, opts.expectedRevision, pharmacyId, opts.note, opts.userId, at, pharmacyId],
       },
       {
-        sql: `INSERT INTO published_inventory_items (publication_id, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text)
-              SELECT ?, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text
+        sql: `INSERT INTO published_inventory_items (publication_id, pharmacy_id, sku, generic_name, category, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text)
+              SELECT ?, pharmacy_id, sku, generic_name, category, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text || ' ' || lower(coalesce(generic_name,''))
                 FROM inventory_items WHERE pharmacy_id = ? AND active = 1`,
         params: [id, pharmacyId],
       },
+      {sql:'INSERT INTO site_versions SELECT ?,d.* FROM site_drafts d WHERE pharmacy_id=?',params:[id,pharmacyId]},
       { sql: 'UPDATE pharmacies SET current_publication_id = ?, updated_at = ? WHERE id = ?', params: [id, at, pharmacyId] },
       ...(scope ? [{
         sql: 'INSERT INTO disclosure_snapshots SELECT ?,d.sku,d.ptr,d.ptc,d.basis,d.effective,? FROM disclosure_drafts d JOIN inventory_items i ON d.pharmacy_id=i.pharmacy_id AND d.sku=i.sku WHERE i.pharmacy_id=? AND i.active=1',
@@ -105,7 +115,7 @@ export async function restorePublication(
     'SELECT id, version_no, item_count FROM inventory_publications WHERE id = ? AND pharmacy_id = ?',
     [opts.sourceId, opts.pharmacyId],
   );
-  if (!src) throw new ApiError(404, 'not_found', 'Publication not found');
+  if (!src || !(await db.first('SELECT 1 FROM site_versions WHERE publication_id=? AND pharmacy_id=?',[src.id,opts.pharmacyId]))) throw new ApiError(404, 'not_found', 'Publication not found');
   if (src.id === opts.expectedPublicationId) throw new ApiError(400, 'already_current', 'This version is already public');
   const id = newId();
   const { pharmacyId, at } = opts;
@@ -120,11 +130,12 @@ export async function restorePublication(
         params: [id, pharmacyId, pharmacyId, src.id, src.item_count, `Restored version ${src.version_no}`, opts.userId, at, pharmacyId],
       },
       {
-        sql: `INSERT INTO published_inventory_items (publication_id, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text)
-              SELECT ?, pharmacy_id, sku, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text
+        sql: `INSERT INTO published_inventory_items (publication_id, pharmacy_id, sku, generic_name, category, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text)
+              SELECT ?, pharmacy_id, sku, generic_name, category, name, composition, strength, pack, form, manufacturer, availability, selling_paise, mrp_paise, search_text
                 FROM published_inventory_items WHERE publication_id = ? AND pharmacy_id = ?`,
         params: [id, src.id, pharmacyId],
       },
+      {sql:'INSERT INTO site_versions SELECT ?,pharmacy_id,profile,licences,pharmacists,show_prices FROM site_versions WHERE publication_id=? AND pharmacy_id=?',params:[id,src.id,pharmacyId]},
       { sql: 'UPDATE pharmacies SET current_publication_id = ?, updated_at = ? WHERE id = ?', params: [id, at, pharmacyId] },
       {sql:'INSERT INTO disclosure_snapshots SELECT ?,sku,ptr,ptc,basis,effective,counter FROM disclosure_snapshots WHERE publication_id=?',params:[id,src.id]},
       activityStmt(pharmacyId, opts.userId, 'inventory.restored', { publicationId: id, restoredFrom: src.id, version: src.version_no }, at),

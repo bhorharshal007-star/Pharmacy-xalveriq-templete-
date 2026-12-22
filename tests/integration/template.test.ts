@@ -31,6 +31,7 @@ describe('reusable template configuration', () => {
       body: JSON.stringify({ site_title: 'Sharma Medical Store — Demo pharmacy', site_description: 'Fictional demo', map_url: 'https://maps.example.invalid/x', sections: { services: false } }),
     });
     expect(r.status).toBe(200);
+    await t.publish(a);
     const pub = await t.json<Profile>(await t.req(`/api/public/pharmacy/${DEMO_SLUG}`));
     expect(pub.profile.site_title).toBe('Sharma Medical Store — Demo pharmacy');
     expect(pub.profile.map_url).toBe('https://maps.example.invalid/x');
@@ -40,6 +41,7 @@ describe('reusable template configuration', () => {
     expect(pub.profile).not.toHaveProperty('sections_json');
     // A second partial update keeps earlier section choices.
     await t.req('/api/owner/profile', { method: 'PATCH', ...a, body: JSON.stringify({ sections: { contact: false } }) });
+    await t.publish(a);
     const pub2 = await t.json<Profile>(await t.req(`/api/public/pharmacy/${DEMO_SLUG}`));
     expect(pub2.profile.sections).toMatchObject({ services: false, contact: false, about: true });
   });
@@ -58,6 +60,7 @@ describe('logo, storefront and pharmacist images', () => {
     const a = await t.login('owner');
     const up = await t.req('/api/owner/media/logo', { method: 'POST', ...a, body: uploadForm('logo.png', PNG) });
     expect(up.status).toBe(201);
+    await t.publish(a);
     const pub = await t.json<Profile>(await t.req(`/api/public/pharmacy/${DEMO_SLUG}`));
     expect(pub.profile.logo_url).toMatch(new RegExp(`^/api/public/pharmacy/${DEMO_SLUG}/media/`));
     const img = await t.req(pub.profile.logo_url!);
@@ -67,14 +70,17 @@ describe('logo, storefront and pharmacist images', () => {
     expect(img.headers.get('content-security-policy')).toContain("default-src 'none'");
     expect(new Uint8Array(await img.arrayBuffer())).toEqual(PNG);
 
-    // Replacing removes the old image row and its URL stops working.
+    // Publishing a replacement retains history and its URL stops working.
     await t.req('/api/owner/media/logo', { method: 'POST', ...a, body: uploadForm('logo2.jpg', JPEG) });
+    expect((await t.req(pub.profile.logo_url!)).status).toBe(200);
+    await t.publish(a);
     expect((await t.req(pub.profile.logo_url!)).status).toBe(404);
     const count = t.raw.prepare("SELECT COUNT(*) AS n FROM media WHERE kind = 'logo'").get() as { n: number };
-    expect(count.n).toBe(1);
+    expect(count.n).toBe(2);
 
     // Removing it clears the public URL.
     expect((await t.req('/api/owner/media/logo', { method: 'DELETE', ...a })).status).toBe(200);
+    await t.publish(a);
     const after = await t.json<Profile>(await t.req(`/api/public/pharmacy/${DEMO_SLUG}`));
     expect(after.profile.logo_url).toBeNull();
   });
@@ -99,10 +105,12 @@ describe('logo, storefront and pharmacist images', () => {
     const list = await t.json<{ items: { id: string }[] }>(await t.req('/api/owner/pharmacists', a));
     const id = list.items[0].id;
     expect((await t.req(`/api/owner/pharmacists/${id}/photo`, { method: 'POST', ...a, body: uploadForm('p.jpg', JPEG) })).status).toBe(201);
+    await t.publish(a);
     const disc = await t.json<{ pharmacists: { photo_url: string | null }[] }>(await t.req(`/api/public/pharmacy/${DEMO_SLUG}/disclosures`));
     const url = disc.pharmacists[0].photo_url!;
     expect((await t.req(url)).status).toBe(200);
     await t.req(`/api/owner/pharmacists/${id}`, { method: 'PATCH', ...a, body: JSON.stringify({ is_public: false }) });
+    await t.publish(a);
     expect((await t.req(url)).status).toBe(404);
   });
 });
@@ -116,6 +124,7 @@ describe('second pharmacy: branding, inventory and private data stay separate', 
     await t.req('/api/owner/profile', { method: 'PATCH', ...b, body: JSON.stringify({ accent_color: '#188038', site_title: 'Store B title', default_language: 'hi' }) });
     await t.req('/api/owner/media/logo', { method: 'POST', ...b, body: uploadForm('b.png', PNG) });
 
+    await t.publish(a); await t.publish(b);
     const pa = await t.json<Profile>(await t.req(`/api/public/pharmacy/${DEMO_SLUG}`));
     const pb = await t.json<Profile>(await t.req(`/api/public/pharmacy/${FIXTURE_B_SLUG}`));
     expect(pa.profile).toMatchObject({ accent_color: '#1A73E8', site_title: 'Store A title', default_language: 'en', logo_url: null });
